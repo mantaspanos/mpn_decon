@@ -1,0 +1,66 @@
+# --- Bioinformatics Specific Ignores ---
+# Raw and Processed Sequence Data
+*.fastq
+*.fastq.gz
+*.fq
+*.fq.gz
+*.fasta
+*.fasta.gz
+*.fa
+*.fa.gz
+*.sam
+*.bam
+*.bai
+*.cram
+*.crai
+
+# Alignment & Assembly Outputs
+*.gff
+*.gtf
+*.bed
+*.bedGraph
+*.wig
+*.bigWig
+*.bw
+*.bam.tdg
+
+# Variant Calling Data
+*.vcf
+*.vcf.gz
+*.tbi
+*.bcf
+
+# Large Binary/Intermediate Outputs
+*.h5
+*.hdf5
+*.loom
+*.rds
+*.RData
+*.Rhistory
+
+# --- General System & IDE Ignores ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# --- Python & R environment Ignores ---
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.env
+.ipynb_checkpoints/
+.Rproj.user/
+
+# --- Project Specific Data Ignores ---
+# Exclude raw and processed data directory contents, except for .gitkeep files
+data/00_raw/*
+!data/00_raw/.gitkeep
+data/01_processed/*
+!data/01_processed/.gitkeep
+data/02_annotations/*
+!data/02_annotations/.gitkeep
