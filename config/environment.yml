@@ -1,0 +1,11 @@
+name: mpn_decon
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+dependencies:
+  - r-base=4.3.1
+  - r-seurat=5.0.1
+  - r-r.utils=2.12.3
+  - r-cowplot
+  - r-ggplot2
