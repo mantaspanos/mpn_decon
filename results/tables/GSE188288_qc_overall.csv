@@ -1,0 +1,14 @@
+"metric","value"
+"n_cells",69362
+"n_genes",19517
+"median_nFeature_RNA",280
+"median_nCount_RNA",439
+"median_percent_mt",0.97
+"median_percent_ribo",1.55
+"median_percent_hb",0
+"median_zero_fraction",0.986
+"median_log10GenesPerUMI",0.924
+"cells_pct_mt_gt_10",0.7
+"cells_pct_mt_gt_20",0.3
+"cells_nFeature_lt_200",24401
+"cells_nFeature_gt_5000",23

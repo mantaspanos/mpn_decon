@@ -108,6 +108,10 @@ if (length(seurat_list) > 0) {
     mpn_backbone <- seurat_list[[1]]
   }
   
+  # Join layers back into a single unified matrix (required for exports like CIBERSORTx)
+  cat("Joining layers...\n")
+  mpn_backbone <- JoinLayers(mpn_backbone)
+
   # Print the final merged object
   print(mpn_backbone)
   
@@ -115,6 +119,7 @@ if (length(seurat_list) > 0) {
   output_rds <- file.path(processed_data_dir, "GSE244589_backbone.rds")
   cat("Saving merged Seurat object to", output_rds, "...\n")
   saveRDS(mpn_backbone, file = output_rds)
+
   cat("Done!\n")
 } else {
   stop("No samples were loaded. Merging aborted.")
