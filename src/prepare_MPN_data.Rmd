@@ -1,0 +1,215 @@
+  ---
+title: "MPN cohort in Expression set"
+author: "Panagiotis Mantas"
+date: "18/12/2020"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_knit$set(root.dir = "~/dp_immunoth/people/panman/projects/MPN/data/")
+```
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+```{r echo=FALSE,message=FALSE,warning=FALSE,}
+suppressPackageStartupMessages(library(limma))
+suppressPackageStartupMessages(library(dplyr))
+suppressPackageStartupMessages(library(affy))
+suppressPackageStartupMessages(library(ggplot2))
+suppressPackageStartupMessages(library(tidyverse))
+suppressPackageStartupMessages(library(Biobase))
+suppressPackageStartupMessages(library(genefilter) )# Use this package for the t-test statistic
+suppressPackageStartupMessages(library(kableExtra))
+suppressPackageStartupMessages(library(knitr))
+suppressPackageStartupMessages(library(pheatmap))
+suppressPackageStartupMessages(library(Rtsne))
+suppressPackageStartupMessages(library(piano))
+suppressPackageStartupMessages(library(hgu133plus2.db))
+suppressPackageStartupMessages(library(enrichR))
+```
+```{r About}
+# What is this analysis about?
+# This is to perform Differential expression analysis between Controla and ET, PV, PMF on combined cohorts.
+
+# Steps are the following:
+```
+
+# Import the data from the text file
+```{r warning=FALSE}
+raw_data_path    <- "../data/expression/MPN_expression/"
+# Read the CEL files into an Affybatch and use the 
+raw_data         <- ReadAffy(celfile.path = raw_data_path,cdfname = "hgu133plus2")
+
+rma_data         <- rma(raw_data)
+exprs_rma_data   <- exprs(rma_data)
+# put the rownames in a column using the dplyr add_rownames
+#exprs_rma_data   <- add_rownames(as.data.frame(exprs_rma_data),"affyID")
+```
+
+```{r}
+# Define what are the patients who have received a treatment and 
+# remove them from the analysis
+
+treated_dt1  <- c("PV_a_16", "PV_a_19", "PV_a_34", "PV_a_38", "ET_a_70", "PV_a_98", "ET_a_181", "ET_a_196")
+
+treated_dt2  <- c("ET_b_246_E2_57", "ET_b_252_A2_29", "ET_b_255_C2", "ET_b_267_H2", "ET_b_273_G2_10", "ET_b_347_N2_3", "ET_b_414_AB2_15", "ET_b_470_AF2_1", "PMF_b_295_J2_69", "PMF_b_369_AA2_23", "PMF_b_450_V2_64", "PMF_b_496_AE2_12", "PV_b_250_D2_88", "PV_b_275_K2_21", "PV_b_314_O2_93", "PV_b_316_B2_17", "PV_b_319_P2_91", "PV_b_328_F2_14", "PV_b_330_R2_1", "PV_b_338_L2_27", "PV_b_356_Q2_64", "PV_b_357_U2_18", "PV_b_373_M2_88", "PV_b_385_S2_22", "PV_b_405_Z2_17", "PV_b_417_X2_21", "PV_b_467_T2_12", "PV_b_482_I2_74", "PV_b_490_AD2_85", "PV_b_497_Y2_7", "PV_b_504_AG2_7", "PV_b_507_AC2_19", "PV_b_510_AH2_23")
+
+
+treated_dt3 <- c("ET_c_220", "ET_c_244", "ET_c_432", "ET_c_603", "ET_c_769", "ET_c_774", "ET_c_776", "ET_c_784", "ET_c_797", "ET_c_810", "ET_c_831", "ET_c_839", "ET_c_847", "ET_c_850", "ET_c_858", "ET_c_875", "ET_c_877", "ET_c_886", "ET_c_899", "PMF_c_703", "PMF_c_708", "PMF_c_714", "PMF_c_722", "PMF_c_745", "PMF_c_892", "PMF_c_904", "PMF_c_936", "PMF_c_938", "PMF_c_940", "PMF_c_951", "PV_c_221", "PV_c_247", "PV_c_248", "PV_c_254", "PV_c_299", "PV_c_400", "PV_c_754", "PV_c_757", "PV_c_759", "PV_c_764", "PV_c_765", "PV_c_781", "PV_c_793", "PV_c_801", "PV_c_805", "PV_c_818", "PV_c_820", "PV_c_824", "PV_c_835", "PV_c_844", "PV_c_848", "PV_c_849", "PV_c_853", "PV_c_860", "PV_c_861", "PV_c_881", "PV_c_885")
+
+treated_samples  <- c(treated_dt1,treated_dt2,treated_dt3)
+treated_samples<- paste(treated_samples,".CEL","",sep = "")
+
+length(treated_samples)
+
+dim(exprs_rma_data)
+
+exprs_rma_data  <- exprs_rma_data[ ,!colnames(exprs_rma_data) %in% treated_samples ]
+
+dim(exprs_rma_data)
+```
+
+# Summarize the dataset to one probeset per gene. Keep the probeset with the largest median
+```{r}
+# Find the probeset for each gene with the highest expression using "findLargest"
+idx <- findLargest(row.names(exprs_rma_data), apply(exprs_rma_data, 1, function(x) median(x)), data="hgu133plus2")
+
+# Subset the expression matrix to be only the highest expressed genes
+exprs_rma_data <- exprs_rma_data[match(idx,rownames(exprs_rma_data)), ]
+exprs_rma_data <- tibble::rownames_to_column(as.data.frame(exprs_rma_data),var = "affyID") 
+```
+```{r annotate the probes}
+# Rename selected probes to gene symbols
+keys <- keys(hgu133plus2.db)
+symb <- AnnotationDbi::select(hgu133plus2.db, keys, 
+               columns = c("SYMBOL", "PROBEID", "ENTREZID" ),
+               keytype = "PROBEID")
+symb <- symb[!duplicated(symb[,1]),]
+symb <- symb[complete.cases(symb),]
+
+```
+```{r}
+
+#Create a table that contains the affyID, hgnc_symbol/ensembl_ID, intensities
+rma_dt_reduced           <-left_join(x=as.data.frame(exprs_rma_data), y=as.data.frame(symb), by=c("affyID"="PROBEID")) 
+
+rma_dt_reduced           <-rma_dt_reduced %>%
+                              dplyr::rename(Symbol="SYMBOL") %>% 
+                                dplyr::select(affyID,Symbol,ENTREZID,everything()) %>%
+                                  mutate(Symbol=as.character(Symbol))
+# Number of unique geneIDs
+length(unique(rma_dt_reduced$Symbol))
+
+rma_dt_reduced_exprs   <-  rma_dt_reduced %>% dplyr::select(-one_of(c("affyID","ENTREZID")))
+
+# Add the Symbol names to the rownames in order to create groups easier using gather function below.
+rma_dt_reduced_exprs <- column_to_rownames(rma_dt_reduced_exprs,var = "Symbol")
+```
+
+
+#Create an expression set
+```{r}
+id       <-gsub(".CEL","" ,colnames(rma_dt_reduced)[-c(1,2,3)])
+batch    <- str_replace(id,pattern = "Ctrl.*|.*_a_.*",replacement = "1")
+batch    <- str_replace(batch,pattern = ".*_b_.*",replacement = "2")
+batch    <- str_replace(batch,pattern = ".*_c_.*",replacement = "3")
+
+sample_n <- 1:length(colnames(rma_dt_reduced)[-c(1,2,3)])
+type     <-  ifelse(grepl(pattern = "^Ctrl*",x = id ), "Control","Tumor")
+#feature data
+fdata           <-AnnotatedDataFrame(rma_dt_reduced[,c(1,2,3)])
+fdata           <- AnnotatedDataFrame( dplyr::select(rma_dt_reduced,c("affyID","Symbol","ENTREZID")) )
+fdata@varMetadata$labelDescription <- c("id","Symbol","ENTREZID")
+#pheno data
+id              <-names(rma_dt_reduced)[-c(1,2,3)]
+group      <-ifelse(grepl(pattern = "Ctrl*",x = id ), "Control",
+                   ifelse(grepl(pattern = "PMF*",x = id ),"PMF",
+                     ifelse(grepl(pattern = "^ET*",x = id ), "ET",
+                       ifelse(grepl(pattern = "PV*",x = id), "PV", "NA"
+                        ))))
+
+pheno         <- cbind.data.frame(id,group,batch,sample_n,type) 
+
+pdata        <- AnnotatedDataFrame(pheno)
+pdata@varMetadata$labelDescription <- c("id","group","batch","sample_n","type")
+
+
+expression_matrix <-   as.matrix(rma_dt_reduced[,c(-c(1,2,3))])
+colnames(expression_matrix) <- NULL
+eset <- new("ExpressionSet", exprs=expression_matrix, featureData=fdata, phenoData= pdata)
+featureNames(eset) <- rma_dt_reduced[,c(1)]
+```
+
+
+
+```{#r} 
+# We see only minor differences in the results when we use the varFilter therefore decided not to use it
+#eset <- varFilter(eset)
+```
+```{r echo=T,message=F,error=F}
+dim(eset) %>% 
+  kable() %>%
+  kable_styling( full_width = F)%>%
+  footnote(general = "`Features` denotes the number of probes which show most of variability and we will keep in the analysis")
+```
+
+
+```{r}
+library(sva)
+#exprs_rma_data           <- as.matrix(rma_dt_reduced_exprs[ ,-c(1,2)])
+#colnames(exprs_rma_data) <- gsub(".CEL","" ,colnames(exprs_rma_data))
+
+modcombat    <- model.matrix(~1, data=pheno)
+#modtumor     <- model.matrix(~group, data=pheno)
+mod = model.matrix(~as.factor(type), data=pheno)
+mod0 = model.matrix(~1,data=pheno)
+
+combat_edata <- ComBat(dat = as.matrix(eset), batch=batch, mod=modcombat, par.prior=TRUE, prior.plots = FALSE,ref.batch = 1)
+
+combat_fit   <- lm.fit(modcombat,t(combat_edata))
+hist(combat_fit$coefficients,col=2,breaks=100)
+
+pValuesComBat = f.pvalue(combat_edata,mod,mod0)
+hist(pValuesComBat)
+qValuesComBat = p.adjust(pValuesComBat,method="BH")
+hist(qValuesComBat)
+
+# Change the eset expression table with the batch corrected values
+# First change the colnames and rownames of combat_edata to be the same as the eset (necessary step to change the exprs(eset))
+colnames(combat_edata)<- colnames(exprs(eset))
+rownames(combat_edata) <- rownames(exprs(eset))
+#then change the values of the eset
+exprs(eset) <- combat_edata
+```
+
+
+```{r save}
+
+write.table(x = combat_edata,file = "~/MPN/data/expression_data_batch_corr.txt",row.names = T,col.names = T,quote = F)
+saveRDS(object = eset,file = "eset_batch_corrected.RDS")
+
+```
+
+#Since we have three groups to compare, we can include all three comparisons in the design matrix without the need to subset the dataset.
+```{r}
+#design = model.matrix(~group, data=pData(eset))
+#The same analysis but this time we do not have a fixed reference group but we always specify the comparisons
+design = model.matrix( ~ 0+group, data=pData(eset))
+colnames(design) = c("Ctr", "ET", "PMF","PV")
+head(design)
+
+fit2 = lmFit(eset, design)
+contrast.matrix = makeContrasts(ET-Ctr, PMF-Ctr, PV-Ctr, levels=design)
+fit2 = contrasts.fit(fit2, contrast.matrix)
+efit2 = eBayes(fit2)
+topTable(efit2, coef="ET - Ctr", genelist=fit2$genes, sort.by="p")
+
+results = decideTests(efit2,adjust.method = "BH",p.value = 0.05)
+vennCounts(results)
+
+vennDiagram(results)
+```
+```{r save}
+saveRDS(object = efit2,file = "efit2_batch_corrected.RDS")
+```

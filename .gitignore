@@ -64,3 +64,8 @@ data/01_processed/*
 !data/01_processed/.gitkeep
 data/02_annotations/*
 !data/02_annotations/.gitkeep
+
+# Exclude results and large gene sets
+results/
+data/03_genesets/*.txt
+data/03_genesets/*.gmt
