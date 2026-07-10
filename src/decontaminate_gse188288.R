@@ -12,6 +12,58 @@ library(Seurat)
 library(ggplot2)
 library(dplyr)
 
+# Helper function to get assay data in a Seurat v4/v5 compatible way
+get_assay_data_robust <- function(obj, assay_name = "RNA", layer_name = "data") {
+  available_assays <- names(obj@assays)
+  if (!assay_name %in% available_assays) {
+    # Try case-insensitive matching
+    matching_idx <- which(tolower(available_assays) == tolower(assay_name))
+    if (length(matching_idx) > 0) {
+      assay_name <- available_assays[matching_idx[1]]
+    } else {
+      assay_name <- DefaultAssay(obj)
+    }
+  }
+  
+  assay_obj <- obj[[assay_name]]
+  
+  # Check if Assay5 (Seurat v5)
+  if (inherits(assay_obj, "Assay5")) {
+    val <- tryCatch({
+      # Try standard LayerData
+      if (exists("LayerData", where = asNamespace("SeuratObject"))) {
+        SeuratObject::LayerData(assay_obj, layer = layer_name)
+      } else {
+        GetAssayData(assay_obj, layer = layer_name)
+      }
+    }, error = function(e) {
+      tryCatch({
+        # Fallback to direct layers list
+        assay_obj@layers[[layer_name]]
+      }, error = function(e2) {
+        # Fallback to general GetAssayData
+        GetAssayData(obj, assay = assay_name, layer = layer_name)
+      })
+    })
+    return(val)
+  }
+  
+  # Standard Seurat v3/v4 Assay
+  val <- tryCatch({
+    slot_name <- if (layer_name == "counts") "counts" else "data"
+    GetAssayData(assay_obj, slot = slot_name)
+  }, error = function(e) {
+    tryCatch({
+      slot_name <- if (layer_name == "counts") "counts" else "data"
+      slot(assay_obj, slot_name)
+    }, error = function(e2) {
+      slot_name <- if (layer_name == "counts") "counts" else "data"
+      GetAssayData(obj, assay = assay_name, slot = slot_name)
+    })
+  })
+  return(val)
+}
+
 # ---------------------------------------------------------------------------
 # 1. Paths
 # ---------------------------------------------------------------------------
@@ -91,21 +143,21 @@ if (length(markers_present) > 0) {
   cells_to_keep <- rownames(obj@meta.data)
   
   if ("CD3G" %in% markers_present) {
-    expr_cd3g <- GetAssayData(obj, layer = "data")["CD3G", ]
+    expr_cd3g <- get_assay_data_robust(obj, assay = "RNA", layer_name = "data")["CD3G", ]
     removed <- sum(expr_cd3g > 0)
     cat("  Removing", removed, "cells with CD3G > 0 (T cells)\n")
     cells_to_keep <- intersect(cells_to_keep, names(expr_cd3g[expr_cd3g == 0]))
   }
   
   if ("HBA2" %in% markers_present) {
-    expr_hba2 <- GetAssayData(obj, layer = "data")["HBA2", ]
+    expr_hba2 <- get_assay_data_robust(obj, assay = "RNA", layer_name = "data")["HBA2", ]
     removed <- sum(expr_hba2 > 0)
     cat("  Removing", removed, "cells with HBA2 > 0 (RBCs)\n")
     cells_to_keep <- intersect(cells_to_keep, names(expr_hba2[expr_hba2 == 0]))
   }
   
   if ("RPS8" %in% markers_present) {
-    expr_rps8 <- GetAssayData(obj, layer = "data")["RPS8", ]
+    expr_rps8 <- get_assay_data_robust(obj, assay = "RNA", layer_name = "data")["RPS8", ]
     removed <- sum(expr_rps8 > 3.0)
     cat("  Removing", removed, "cells with extremely high RPS8 (> 3.0)\n")
     cells_to_keep <- intersect(cells_to_keep, names(expr_rps8[expr_rps8 <= 3.0]))

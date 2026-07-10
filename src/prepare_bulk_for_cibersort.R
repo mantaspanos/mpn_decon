@@ -2,7 +2,7 @@
 # prepare_bulk_for_cibersort.R
 #
 # Purpose : Prepare the combined MPN legacy microarray cohorts (GSE26049,
-#            GSE61629, GSE57793) for CIBERSORTx High-Resolution deconvolution.
+#            GSE61629, GSE57793) for deconvolution and pathway scoring.
 #
 # Key design decisions (updated from prepare_MPN_data.Rmd):
 #   1. Joint RMA normalisation across all three cohorts simultaneously.
@@ -18,10 +18,11 @@
 #      batch correction handles the residual batch effect between the
 #      microarray mixture and the scRNA-seq reference.
 #
-#   3. Back-transform from log2 to linear space (2^x).
-#      RMA outputs are strictly log2-transformed.  CIBERSORTx requires non-log,
-#      linear-space data.  Failing to back-transform causes massive under-
-#      estimation of cell-type fractions.
+#   3. DUAL OUTPUT:
+#      a) Log2 RMA values (continuous) — for bMIND, TOAST, GSVA, and any
+#         method that expects log-scale microarray expression.
+#      b) Linear-space values (2^x) — for CIBERSORTx, which requires
+#         non-log data to solve its linear deconvolution equations.
 #
 #   4. Treated samples are excluded BEFORE any downstream analysis (defined
 #      explicitly below), exactly as in the original Rmd.
@@ -32,13 +33,14 @@
 #      we are looking for.  Age is included as a covariate in the final
 #      statistical models AFTER CIBERSORTx and GSVA are complete.
 #
-# Output : results/tables/MPN_bulk_linear_CIBERSORTx_input.txt
-#          - First column  : GeneSymbol (HGNC)
-#          - Remaining cols: one column per sample (CEL filename stub)
-#          - Values        : linear (non-log) RMA-normalised intensities
+# Outputs:
+#   results/tables/MPN_bulk_log2_RMA.txt
+#          - Log2 RMA values (for bMIND, TOAST, GSVA)
+#   results/tables/MPN_bulk_linear_CIBERSORTx_input.txt
+#          - Linear (2^x) values (for CIBERSORTx only)
 #
 # Author : Panagiotis Mantas
-# Updated: 2026-06-28
+# Updated: 2026-07-05
 ################################################################################
 
 
@@ -67,9 +69,10 @@ suppressPackageStartupMessages({
 # All .CEL.gz files from all three accessions go into the same folder.
 # affy::ReadAffy() will decompress .gz files automatically if needed.
 
-CEL_DIR    <- "data/00_raw/MPN_microarray_CEL"
-OUTPUT_DIR <- "results/tables"
-OUTPUT_FILE <- file.path(OUTPUT_DIR, "MPN_bulk_linear_CIBERSORTx_input.txt")
+CEL_DIR      <- "data/00_raw/MPN_microarray_CEL"
+OUTPUT_DIR   <- "results/tables"
+OUTPUT_LOG2   <- file.path(OUTPUT_DIR, "MPN_bulk_log2_RMA.txt")
+OUTPUT_LINEAR <- file.path(OUTPUT_DIR, "MPN_bulk_linear_CIBERSORTx_input.txt")
 
 # Create output dir if absent
 dir.create(OUTPUT_DIR, recursive = TRUE, showWarnings = FALSE)
@@ -207,50 +210,21 @@ exprs_annotated <- exprs_log2[probes_with_symbol, ] %>%
 cat(sprintf("Unique genes after deduplication: %d\n", nrow(exprs_annotated)))
 
 
-# ── 7. CRITICAL: Back-transform from log2 to linear space (2^x) ───────────────
+# ── 7. Clean up column names (strip .CEL suffix) ──────────────────────────────
 #
-# CIBERSORTx solves a linear system of equations.  Giving it log2-transformed
-# values violates the linear additivity assumption (a mixture of two cell types
-# at equal proportions should have expression = (A + B) / 2, not
-# (log2(A) + log2(B)) / 2).  The result is massive under-estimation of cell
-# fractions.
-#
-# We apply 2^x ONLY to the numeric expression columns, leaving GeneSymbol alone.
-# DO NOT apply any further normalisation, scaling, or transformation after this.
-
-expr_cols   <- setdiff(colnames(exprs_annotated), "GeneSymbol")
-exprs_linear <- exprs_annotated
-exprs_linear[, expr_cols] <- 2^exprs_annotated[, expr_cols]
-
-cat("Back-transformation complete. Expression values are now in linear space.\n")
-cat(sprintf("Expression range: [%.2f, %.2f]\n",
-            min(as.matrix(exprs_linear[, expr_cols])),
-            max(as.matrix(exprs_linear[, expr_cols]))))
-
-
-# ── 8. Clean up column names (strip .CEL suffix) ──────────────────────────────
-#
-# CIBERSORTx will use the column headers as sample IDs.
 # Strip the trailing ".CEL" so names are readable (e.g., "ET_a_1" not "ET_a_1.CEL").
 
-colnames(exprs_linear) <- c("GeneSymbol",
-                             gsub("\\.CEL$", "", colnames(exprs_linear)[-1]))
+expr_cols <- setdiff(colnames(exprs_annotated), "GeneSymbol")
+exprs_log2 <- exprs_annotated
+colnames(exprs_log2) <- c("GeneSymbol",
+                           gsub("\\.CEL$", "", colnames(exprs_log2)[-1]))
+expr_cols <- setdiff(colnames(exprs_log2), "GeneSymbol")
 
 
-# ── 9. Quality-control checks ─────────────────────────────────────────────────
+# ── 8. Quality-control checks ─────────────────────────────────────────────────
 
-# 9a. Check for zero-sum rows (no expression across all samples)
-zero_sum_rows <- rowSums(exprs_linear[, -1] == 0) == ncol(exprs_linear) - 1
-if (any(zero_sum_rows)) {
-  cat(sprintf("WARNING: %d genes have all-zero expression. Removing.\n",
-              sum(zero_sum_rows)))
-  exprs_linear <- exprs_linear[!zero_sum_rows, ]
-} else {
-  cat("No all-zero rows detected.\n")
-}
-
-# 9b. Check for remaining duplicate GeneSymbols (should be none after step 6)
-dup_symbols <- exprs_linear$GeneSymbol[duplicated(exprs_linear$GeneSymbol)]
+# 8a. Check for remaining duplicate GeneSymbols (should be none after step 6)
+dup_symbols <- exprs_log2$GeneSymbol[duplicated(exprs_log2$GeneSymbol)]
 if (length(dup_symbols) > 0) {
   warning(sprintf("%d duplicate GeneSymbols remain: %s",
                   length(dup_symbols), paste(dup_symbols[1:min(5, length(dup_symbols))], collapse = ", ")))
@@ -258,12 +232,12 @@ if (length(dup_symbols) > 0) {
   cat("No duplicate GeneSymbols detected.\n")
 }
 
-# 9c. Final dimensions
-cat(sprintf("\nFinal CIBERSORTx input matrix: %d genes × %d samples\n",
-            nrow(exprs_linear), ncol(exprs_linear) - 1))
+# 8b. Final dimensions
+cat(sprintf("\nFinal expression matrix: %d genes × %d samples\n",
+            nrow(exprs_log2), length(expr_cols)))
 
-# 9d. Print sample-group breakdown
-sample_ids <- colnames(exprs_linear)[-1]
+# 8c. Print sample-group breakdown
+sample_ids <- expr_cols
 batch_tag  <- dplyr::case_when(
   grepl("_a_",  sample_ids) | grepl("^Ctrl", sample_ids) & !grepl("_b_|_c_", sample_ids) ~ "GSE26049 (dt1)",
   grepl("_b_",  sample_ids) ~ "GSE61629 (dt2)",
@@ -282,32 +256,54 @@ sample_summary <- data.frame(SampleID = sample_ids, Cohort = batch_tag, Disease 
 print(table(sample_summary$Cohort, sample_summary$Disease))
 
 
-# ── 10. Export for CIBERSORTx ─────────────────────────────────────────────────
-#
-# CIBERSORTx mixture file format requirements:
-#   • Tab-delimited text file
-#   • First column header: "GeneSymbol"
-#   • Values: non-log, linear-space expression
-#   • No row names (the GeneSymbol column IS the row identifier)
-#   • No quotation marks around values
+# ── 9. Export: Log2 RMA (for bMIND, TOAST, GSVA) ─────────────────────────────
+
+cat(sprintf("\nLog2 RMA expression range: [%.2f, %.2f]\n",
+            min(as.matrix(exprs_log2[, expr_cols])),
+            max(as.matrix(exprs_log2[, expr_cols]))))
 
 write.table(
-  x         = exprs_linear,
-  file      = OUTPUT_FILE,
+  x         = exprs_log2,
+  file      = OUTPUT_LOG2,
   sep       = "\t",
   row.names = FALSE,
   col.names = TRUE,
   quote     = FALSE
 )
+cat(sprintf("Log2 RMA file written to:\n  %s\n", OUTPUT_LOG2))
 
-cat(sprintf("\nCIBERSORTx input file written to:\n  %s\n", OUTPUT_FILE))
+
+# ── 10. Export: Linear (2^x) for CIBERSORTx ──────────────────────────────────
+#
+# CIBERSORTx solves a linear system of equations.  Giving it log2-transformed
+# values violates the linear additivity assumption.  We apply 2^x to the
+# numeric expression columns only.
+
+exprs_linear <- exprs_log2
+exprs_linear[, expr_cols] <- 2^exprs_log2[, expr_cols]
+
+cat(sprintf("Linear expression range: [%.2f, %.2f]\n",
+            min(as.matrix(exprs_linear[, expr_cols])),
+            max(as.matrix(exprs_linear[, expr_cols]))))
+
+write.table(
+  x         = exprs_linear,
+  file      = OUTPUT_LINEAR,
+  sep       = "\t",
+  row.names = FALSE,
+  col.names = TRUE,
+  quote     = FALSE
+)
+cat(sprintf("CIBERSORTx linear file written to:\n  %s\n", OUTPUT_LINEAR))
 cat("\n── Upload instructions ──────────────────────────────────────────────────\n")
-cat("1. Go to https://cibersortx.stanford.edu/\n")
-cat("2. 'Impute Cell Fractions' → Mixture file: ", basename(OUTPUT_FILE), "\n")
-cat("3. scRNA-Seq reference: CIBERSORTx_scRNA_reference.txt (from Phase 1)\n")
-cat("4. Enable S-Mode batch correction (handles microarray vs scRNA mismatch)\n")
-cat("5. DISABLE quantile normalisation (data is already RMA-normalised)\n")
-cat("6. For High-Resolution mode: select 'Impute Cell Expression'\n")
+cat("For CIBERSORTx:\n")
+cat("  1. Go to https://cibersortx.stanford.edu/\n")
+cat("  2. 'Impute Cell Fractions' → Mixture file:", basename(OUTPUT_LINEAR), "\n")
+cat("  3. scRNA-Seq reference: CIBERSORTx_scRNA_reference.txt (from Phase 1)\n")
+cat("  4. Enable S-Mode batch correction (handles microarray vs scRNA mismatch)\n")
+cat("  5. DISABLE quantile normalisation (data is already RMA-normalised)\n")
+cat("\nFor bMIND / TOAST / GSVA:\n")
+cat("  Use:", basename(OUTPUT_LOG2), "(log2 RMA, continuous scale)\n")
 
 
 # ── 11. Also save the metadata table for downstream use ──────────────────────

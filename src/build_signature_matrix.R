@@ -2,13 +2,15 @@
 
 # build_signature_matrix.R
 # Builds the CIBERSORTx-ready single cell reference matrix by:
-#   1. Loading the annotated MPN backbone (GSE244589)
-#   2. Scoring CD8+ T cells for exhaustion using AddModuleScore and splitting
-#      them into CD8_Exhausted vs CD8_Effector
-#   3. Loading the decontaminated neutrophils (GSE188288)
-#   4. Merging the two objects using gene UNION (preserves PDCD1, CTLA4 etc.)
-#   5. Downsampling each cell type for computational feasibility
-#   6. Exporting raw counts as tab-delimited .txt for CIBERSORTx upload
+#   1. Loading the annotated MPN backbone (GSE244589) with clean SingleR labels
+#   2. Loading the decontaminated neutrophils (GSE188288)
+#   3. Merging the two objects using gene UNION (preserves all genes)
+#   4. Downsampling each cell type for computational feasibility
+#   5. Exporting raw counts as tab-delimited .txt for CIBERSORTx upload
+#
+# NOTE: Cell type labels come directly from SingleR (Monaco Immune) via
+#       annotate_gse244589.R. No CD8 sub-splitting is performed here.
+#       Exhaustion scoring is done separately on bulk data via GSVA.
 #
 # CIBERSORTx scRNA-Seq input format:
 #   - Tab-delimited text file
@@ -21,7 +23,6 @@
 # Outputs:
 #   results/tables/CIBERSORTx_scRNA_reference.txt   - the upload file
 #   results/tables/CIBERSORTx_cell_summary.csv      - cell type counts summary
-#   results/figures/GSE244589_exhaustion_scoring.pdf - exhaustion score distribution
 #
 # Run from project root:
 #   Rscript src/build_signature_matrix.R
@@ -39,6 +40,58 @@ for (pkg in c("Seurat", "Matrix", "ggplot2")) {
 library(Seurat)
 library(Matrix)
 library(ggplot2)
+
+# Helper function to get assay data in a Seurat v4/v5 compatible way
+get_assay_data_robust <- function(obj, assay_name = "RNA", layer_name = "data") {
+  available_assays <- names(obj@assays)
+  if (!assay_name %in% available_assays) {
+    # Try case-insensitive matching
+    matching_idx <- which(tolower(available_assays) == tolower(assay_name))
+    if (length(matching_idx) > 0) {
+      assay_name <- available_assays[matching_idx[1]]
+    } else {
+      assay_name <- DefaultAssay(obj)
+    }
+  }
+  
+  assay_obj <- obj[[assay_name]]
+  
+  # Check if Assay5 (Seurat v5)
+  if (inherits(assay_obj, "Assay5")) {
+    val <- tryCatch({
+      # Try standard LayerData
+      if (exists("LayerData", where = asNamespace("SeuratObject"))) {
+        SeuratObject::LayerData(assay_obj, layer = layer_name)
+      } else {
+        GetAssayData(assay_obj, layer = layer_name)
+      }
+    }, error = function(e) {
+      tryCatch({
+        # Fallback to direct layers list
+        assay_obj@layers[[layer_name]]
+      }, error = function(e2) {
+        # Fallback to general GetAssayData
+        GetAssayData(obj, assay = assay_name, layer = layer_name)
+      })
+    })
+    return(val)
+  }
+  
+  # Standard Seurat v3/v4 Assay
+  val <- tryCatch({
+    slot_name <- if (layer_name == "counts") "counts" else "data"
+    GetAssayData(assay_obj, slot = slot_name)
+  }, error = function(e) {
+    tryCatch({
+      slot_name <- if (layer_name == "counts") "counts" else "data"
+      slot(assay_obj, slot_name)
+    }, error = function(e2) {
+      slot_name <- if (layer_name == "counts") "counts" else "data"
+      GetAssayData(obj, assay = assay_name, slot = slot_name)
+    })
+  })
+  return(val)
+}
 
 # ---------------------------------------------------------------------------
 # 1. Paths
@@ -66,104 +119,20 @@ cat("Loaded:", ncol(backbone), "cells x", nrow(backbone), "genes\n")
 cat("Cell types:", paste(sort(unique(backbone$cell_type)), collapse = ", "), "\n\n")
 
 # ---------------------------------------------------------------------------
-# 3. Score CD8+ T cells for exhaustion
+# 3. Load decontaminated neutrophils
 # ---------------------------------------------------------------------------
-cat("=== Step 2: Scoring CD8+ T cells for exhaustion ===\n")
-
-# Core exhaustion gene module
-# Based on well-established markers of CD8 T cell exhaustion in the literature:
-#   PDCD1 (PD-1), HAVCR2 (TIM-3), LAG3, TIGIT - inhibitory receptors
-#   TOX, TOX2 - exhaustion-driving transcription factors
-#   ENTPD1 (CD39), CTLA4, CD244 - co-inhibitory molecules
-#   PRDM1 (BLIMP1) - terminal exhaustion TF
-exhaustion_genes <- c("PDCD1", "HAVCR2", "LAG3", "TIGIT", "TOX", "TOX2",
-                      "ENTPD1", "CTLA4", "CD244", "PRDM1")
-
-# Verify which genes exist in the backbone
-available_ex <- intersect(exhaustion_genes, rownames(backbone))
-missing_ex   <- setdiff(exhaustion_genes, rownames(backbone))
-cat("Exhaustion genes available:", length(available_ex), "/", length(exhaustion_genes), "\n")
-if (length(missing_ex) > 0) {
-  cat("  Missing:", paste(missing_ex, collapse = ", "), "\n")
-}
-cat("  Using:", paste(available_ex, collapse = ", "), "\n\n")
-
-# Run AddModuleScore on ALL cells (Seurat requires this)
-backbone <- AddModuleScore(
-  backbone,
-  features = list(Exhaustion = available_ex),
-  name = "Exhaustion_Score"
-)
-
-# Isolate CD8+ T cells for thresholding
-cd8_cells <- WhichCells(backbone, expression = cell_type == "CD8+ T cells")
-cat("CD8+ T cells identified:", length(cd8_cells), "\n")
-
-# Use the median exhaustion score among CD8+ T cells as the split threshold
-cd8_scores  <- backbone$Exhaustion_Score1[cd8_cells]
-score_median <- median(cd8_scores)
-score_q75    <- quantile(cd8_scores, 0.75)
-cat("CD8 exhaustion score — median:", round(score_median, 4),
-    "| Q75:", round(score_q75, 4), "\n")
-
-# Split: cells above median = Exhausted; below = Effector
-# Using median ensures a balanced split; a stricter Q75 threshold could also be used
-threshold <- score_median
-
-backbone$cell_type_refined <- backbone$cell_type
-backbone$cell_type_refined[cd8_cells[cd8_scores >= threshold]] <- "CD8_Exhausted"
-backbone$cell_type_refined[cd8_cells[cd8_scores <  threshold]] <- "CD8_Effector"
-
-cat("\n--- Refined cell type distribution ---\n")
-refined_table <- sort(table(backbone$cell_type_refined), decreasing = TRUE)
-print(refined_table)
-
-# ---------------------------------------------------------------------------
-# 4. Exhaustion scoring plots
-# ---------------------------------------------------------------------------
-cat("\n=== Step 3: Generating exhaustion scoring plots ===\n")
-
-pdf(file.path(figures_dir, "GSE244589_exhaustion_scoring.pdf"), width = 14, height = 10)
-
-  # Violin: exhaustion score by refined cell type (focus on CD8 subtypes)
-  cd8_obj <- subset(backbone, cells = cd8_cells)
-  cd8_obj$CD8_subtype <- backbone$cell_type_refined[cd8_cells]
-  p1 <- VlnPlot(cd8_obj, features = "Exhaustion_Score1",
-                 group.by = "CD8_subtype", pt.size = 0.1) +
-    geom_hline(yintercept = threshold, linetype = "dashed", color = "red") +
-    ggtitle(paste0("CD8 Exhaustion Module Score (threshold = ", round(threshold, 3), ")")) +
-    theme(legend.position = "none")
-  print(p1)
-
-  # UMAP coloured by exhaustion score (full dataset)
-  p2 <- FeaturePlot(backbone, features = "Exhaustion_Score1", order = TRUE) +
-    ggtitle("Exhaustion Module Score (all cells)")
-  print(p2)
-
-  # UMAP coloured by refined cell type
-  p3 <- DimPlot(backbone, group.by = "cell_type_refined", label = TRUE,
-                repel = TRUE, label.size = 3) +
-    ggtitle("Refined cell types (with CD8 Exhausted/Effector split)")
-  print(p3)
-
-dev.off()
-cat("Exhaustion plots saved to results/figures/GSE244589_exhaustion_scoring.pdf\n\n")
-
-# ---------------------------------------------------------------------------
-# 5. Load decontaminated neutrophils
-# ---------------------------------------------------------------------------
-cat("=== Step 4: Loading decontaminated neutrophils ===\n")
+cat("=== Step 2: Loading decontaminated neutrophils ===\n")
 neutrophils <- readRDS(neut_rds)
 cat("Loaded:", ncol(neutrophils), "cells x", nrow(neutrophils), "genes\n\n")
 
 # Assign cell type label
-neutrophils$cell_type_refined <- "Neutrophil"
+neutrophils$cell_type <- "Neutrophil"
 
 # ---------------------------------------------------------------------------
-# 6. Merge using gene UNION
-#    (preserves PDCD1, CTLA4 and all backbone-specific genes)
+# 4. Merge using gene UNION
+#    (preserves all backbone-specific genes)
 # ---------------------------------------------------------------------------
-cat("=== Step 5: Merging objects (gene UNION) ===\n")
+cat("=== Step 3: Merging objects (gene UNION) ===\n")
 
 merged <- merge(
   x = backbone,
@@ -177,7 +146,7 @@ merged <- JoinLayers(merged)
 
 cat("Merged object:", ncol(merged), "cells x", nrow(merged), "genes\n")
 cat("Cell types in merged:\n")
-print(sort(table(merged$cell_type_refined), decreasing = TRUE))
+print(sort(table(merged$cell_type), decreasing = TRUE))
 
 # Verify critical genes survived
 critical_genes <- c("PDCD1", "CTLA4", "HAVCR2", "LAG3", "TOX", "CD8A",
@@ -190,18 +159,18 @@ for (i in seq_along(critical_genes)) {
 cat("\n")
 
 # ---------------------------------------------------------------------------
-# 7. Downsample each cell type
+# 5. Downsample each cell type
 # ---------------------------------------------------------------------------
-cat("=== Step 6: Downsampling (max 500 cells per type) ===\n")
+cat("=== Step 4: Downsampling (max 500 cells per type) ===\n")
 
 max_cells_per_type <- 500
 set.seed(42)
 
-cell_types <- unique(merged$cell_type_refined)
+cell_types <- unique(merged$cell_type)
 sampled_cells <- c()
 
 for (ct in cell_types) {
-  ct_cells <- WhichCells(merged, expression = cell_type_refined == ct)
+  ct_cells <- WhichCells(merged, expression = cell_type == ct)
   n_sample <- min(length(ct_cells), max_cells_per_type)
   sampled  <- sample(ct_cells, n_sample)
   sampled_cells <- c(sampled_cells, sampled)
@@ -212,12 +181,12 @@ merged_ds <- subset(merged, cells = sampled_cells)
 cat("\nDownsampled object:", ncol(merged_ds), "cells x", nrow(merged_ds), "genes\n\n")
 
 # ---------------------------------------------------------------------------
-# 8. Export for CIBERSORTx
+# 6. Export for CIBERSORTx
 # ---------------------------------------------------------------------------
-cat("=== Step 7: Exporting CIBERSORTx reference matrix ===\n")
+cat("=== Step 5: Exporting CIBERSORTx reference matrix ===\n")
 
-# Extract RAW counts (linear scale, not log-transformed)
-counts <- GetAssayData(merged_ds, assay = "RNA", layer = "counts")
+# Extract RAW counts (linear scale, not log-transformed) in a v4/v5 robust way
+counts <- get_assay_data_robust(merged_ds, assay = "RNA", layer_name = "counts")
 
 # Remove any genes with zero total counts (CIBERSORTx requirement)
 gene_sums <- Matrix::rowSums(counts)
@@ -246,7 +215,7 @@ if (length(dup_genes) > 0) {
 
 # Build the cell type label row (first row of the output file)
 # Order must match the column order of the counts matrix
-cell_labels <- merged_ds$cell_type_refined[colnames(counts)]
+cell_labels <- merged_ds$cell_type[colnames(counts)]
 
 # Convert sparse matrix to dense for writing
 cat("Converting to dense matrix for export...\n")
@@ -274,9 +243,9 @@ file_size_mb <- round(file.info(output_file)$size / 1e6, 1)
 cat("Done! File size:", file_size_mb, "MB\n")
 
 # ---------------------------------------------------------------------------
-# 9. Summary table
+# 7. Summary table
 # ---------------------------------------------------------------------------
-cat("\n=== Step 8: Saving cell type summary ===\n")
+cat("\n=== Step 6: Saving cell type summary ===\n")
 
 summary_df <- as.data.frame(table(Cell_Type = cell_labels))
 colnames(summary_df)[2] <- "N_cells"

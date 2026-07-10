@@ -52,6 +52,58 @@ library(SingleR)
 library(celldex)
 library(BiocParallel)
 
+# Helper function to get assay data in a Seurat v4/v5 compatible way
+get_assay_data_robust <- function(obj, assay_name = "RNA", layer_name = "data") {
+  available_assays <- names(obj@assays)
+  if (!assay_name %in% available_assays) {
+    # Try case-insensitive matching
+    matching_idx <- which(tolower(available_assays) == tolower(assay_name))
+    if (length(matching_idx) > 0) {
+      assay_name <- available_assays[matching_idx[1]]
+    } else {
+      assay_name <- DefaultAssay(obj)
+    }
+  }
+  
+  assay_obj <- obj[[assay_name]]
+  
+  # Check if Assay5 (Seurat v5)
+  if (inherits(assay_obj, "Assay5")) {
+    val <- tryCatch({
+      # Try standard LayerData
+      if (exists("LayerData", where = asNamespace("SeuratObject"))) {
+        SeuratObject::LayerData(assay_obj, layer = layer_name)
+      } else {
+        GetAssayData(assay_obj, layer = layer_name)
+      }
+    }, error = function(e) {
+      tryCatch({
+        # Fallback to direct layers list
+        assay_obj@layers[[layer_name]]
+      }, error = function(e2) {
+        # Fallback to general GetAssayData
+        GetAssayData(obj, assay = assay_name, layer = layer_name)
+      })
+    })
+    return(val)
+  }
+  
+  # Standard Seurat v3/v4 Assay
+  val <- tryCatch({
+    slot_name <- if (layer_name == "counts") "counts" else "data"
+    GetAssayData(assay_obj, slot = slot_name)
+  }, error = function(e) {
+    tryCatch({
+      slot_name <- if (layer_name == "counts") "counts" else "data"
+      slot(assay_obj, slot_name)
+    }, error = function(e2) {
+      slot_name <- if (layer_name == "counts") "counts" else "data"
+      GetAssayData(obj, assay = assay_name, slot = slot_name)
+    })
+  })
+  return(val)
+}
+
 # ---------------------------------------------------------------------------
 # 1. Paths
 # ---------------------------------------------------------------------------
@@ -128,8 +180,8 @@ monaco_ref <- celldex::MonacoImmuneData()
 cat("Reference loaded:", ncol(monaco_ref), "reference samples,",
     nrow(monaco_ref), "genes\n")
 
-# Extract normalised count matrix for SingleR (log-normalised)
-counts_mat <- GetAssayData(obj, assay = "RNA", layer = "data")
+# Extract normalised count matrix for SingleR (log-normalised) in a v4/v5 robust way
+counts_mat <- get_assay_data_robust(obj, assay = "RNA", layer_name = "data")
 
 # Run SingleR — use all available cores
 bp_param <- BiocParallel::MulticoreParam(workers = max(1L, parallel::detectCores() - 1L))
