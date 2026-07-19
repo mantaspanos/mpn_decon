@@ -118,4 +118,51 @@ To run the full deconvolution and scoring pipeline from scratch, run the scripts
     ```bash
     Rscript src/run_bmind.R
     ```
+14. **Run GEDIT (cell-type proportion estimation, Python):**
+    Estimates cell-type proportions using the Gene Expression Deconvolution Interactive Tool
+    (GEDITv3.0). Requires cloning the GEDIT repo first:
+    ```bash
+    git clone https://github.com/BNadel/GEDIT.git src/tools/GEDIT
+    bash src/run_gedit.sh
+    ```
+    Output: `results/tables/GEDIT_results/GEDIT_MPN_scRNA_proportions.tsv`
 
+15. **Run TCA (cell-type-specific expression, R):**
+    Runs Tensor Composition Analysis to impute per-sample CTS expression matrices for
+    each parent immune compartment. Then runs ssGSEA on the imputed CD8 T-cell matrix
+    to evaluate exhaustion without the bulk dilution problem. Requires the `TCA` package
+    (already installed). See methodological note below.
+    ```bash
+    Rscript src/run_tca.R
+    ```
+    Outputs:
+    - `results/tables/TCA_model.rds`
+    - `results/tables/TCA_CTS_expression.rds`
+    - `results/tables/TCA_cd8_ssGSEA_scores.csv`
+    - `results/figures/tca/cd8_exhaustion_ssgsea_boxplot.pdf`
+
+
+## Methodological Note on Cell-Type Deconvolution and Exhaustion Scoring
+
+DO NOT try to ask bMIND/TCA to impute a tiny, sub-cluster label like CD8_Exhausted_T_Cells directly from the bulk data. Because that specific phenotype is too rare, the signal-to-noise ratio in the microarray will fail, giving you noisy or flat data.
+
+DO ask bMIND/TCA to impute the parent compartment: CD8_T_Cells. CD8+ T-cells generally make up ~5–12% of white blood cells. This is a massive, highly robust signal that bMIND or TCA can easily and cleanly extract from an Affymetrix microarray without getting lost in the background noise.
+
+The Execution: Once bMIND hands you the cleanly reconstructed, sample-by-sample expression matrix for the entire CD8+ T-cell compartment, you run your Exhaustion GSVA and Cytotoxicity GSVA directly on that imputed CD8 matrix.
+
+By doing this, you solve the rarity/noise problem completely because you unmixed the broad lineage first, while 100% preserving your breakthrough claim: "We evaluated the functional exhaustion state specifically within the CD8+ T-cell compartment, independent of circulating cell numbers."
+
+## Methodological Note on Cell-Type Thresholds in Whole Blood Deconvolution
+
+### Why T-cell fractions can dip near or below 1%
+The input data comes from whole blood profiling. In whole blood, granulocytes (specifically Neutrophils, which CIBERSORTx de-mixes) typically make up 50% to 70% of the total leukocyte count, and monocytes take up another large portion. As a result, lymphocyte subsets like CD8 T-cells and CD4 memory resting cells naturally make up a very small percentage of the total blood RNA (often ranging between 0.5% and 3%). Therefore:
+- A fraction around 1% is biologically expected for whole blood, not a sign of poor quality or technical failure.
+- Because they sit right on the border of 1%, minor sample-to-sample fluctuations in a smaller cohort (66 samples here vs 183 in the baseline) can push the mean fraction just below 1% (e.g., to 0.9%).
+
+### The "Absorbed Signal" Problem
+If we drop CD8 T-cells from the fractions matrix $W$, the TCA model will be forced to attribute the bulk CD8 transcripts (like *CD8A*, *CD8B*, and cytotoxins) to other cells (like Neutrophils or Monocytes). This would confound and distort the deconvolution of those other cell types.
+
+### Why the 1% filter exists
+The 1% filter is a mathematical safety net designed to drop cell types that are virtually absent (often 0.0% in almost all samples, like Eosinophils or Mast cells activated). Including columns with almost all zeros makes the matrix inversion unstable. Since CD8 and CD4 memory resting cells are present in all samples (just at low fractions), they do not cause this instability.
+
+By explicitly retaining CD8 and CD4 memory resting cells, we align this analysis perfectly with the baseline paper and ensure that the deconvolution of the T-cell compartments remains clean and uncontaminated by other lineages.
