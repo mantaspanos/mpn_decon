@@ -186,12 +186,20 @@ cat("\n=== Step 6: Estimating Cell-Type-Specific Expression (bMIND) ===\n")
 # sample_id must be provided explicitly to avoid internal subscript errors
 # Use column names of bulk matrix as unique sample identifiers
 cts_result <- tryCatch({
-  bMIND(
+  res <- bMIND(
     bulk      = bulk_mat,
     frac      = frac_mat,
-    sample_id = colnames(bulk_mat),   # required: prevents 'subscript out of bounds'
+    sample_id = 1:ncol(bulk_mat),
     ncore     = max(1L, parallel::detectCores() - 2L)
   )
+  if (!is.null(res) && !is.null(res$A)) {
+    dimnames(res$A) <- list(
+      rownames(bulk_mat),
+      colnames(frac_mat),
+      colnames(bulk_mat)
+    )
+  }
+  res
 }, error = function(e) {
   cat("[ERROR] bMIND() failed:", conditionMessage(e), "\n")
   NULL
