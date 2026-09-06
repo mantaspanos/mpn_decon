@@ -59,6 +59,9 @@ if (file.exists(frac_file)) {
     NK_cells   = (frac_raw$`NK cells resting` + frac_raw$`NK cells activated`) * 100
   )
   
+  # EXCLUDE Healthy controls to match the MPN-only analysis (n=162)
+  bulk_prop <- bulk_prop[!grepl("^Ctrl", bulk_prop$Sample), ]
+  
   bulk_summary <- bulk_prop %>%
     pivot_longer(-Sample, names_to = "Lineage", values_to = "Percentage") %>%
     group_by(Lineage) %>%

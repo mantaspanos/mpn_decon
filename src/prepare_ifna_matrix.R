@@ -76,10 +76,44 @@ exprs_annotated <- exprs_log2[symb$PROBEID, ] %>%
 cat(sprintf("Final matrix size: %d genes x %d samples\n", 
             nrow(exprs_annotated), ncol(exprs_annotated) - 1))
 
-out_file <- "results/tables/IFNA_paired_bulk_expression.txt"
-write.table(exprs_annotated, out_file, sep="\t", quote=FALSE, row.names=FALSE)
-cat("Saved to", out_file, "\n")
+# ── 4. Strip .CEL suffix from column names ──────────────────────────────────
+expr_cols <- setdiff(colnames(exprs_annotated), "GeneSymbol")
+colnames(exprs_annotated) <- c("GeneSymbol", gsub("\\.CEL$", "", expr_cols))
+expr_cols <- setdiff(colnames(exprs_annotated), "GeneSymbol")
 
+# ── 5a. Export: Log2 RMA (for bMIND, TCA, GSVA) ─────────────────────────────
+# This is the primary output used by run_ifna_recovery_analysis.R and bMIND.
+out_log2 <- "results/tables/IFNA_paired_bulk_expression_log2.txt"
+write.table(exprs_annotated, out_log2, sep="\t", quote=FALSE, row.names=FALSE)
+cat(sprintf("Log2 RMA file written to:\n  %s\n", out_log2))
+
+# Also write with legacy name so existing downstream scripts don't break
+out_legacy <- "results/tables/IFNA_paired_bulk_expression.txt"
+write.table(exprs_annotated, out_legacy, sep="\t", quote=FALSE, row.names=FALSE)
+cat(sprintf("Legacy log2 copy written to:\n  %s\n", out_legacy))
+
+# ── 5b. Export: Linear (2^x) for CIBERSORTx ─────────────────────────────────
+# CIBERSORTx requires non-log data to solve its linear deconvolution equations.
+# Apply 2^x only to the numeric expression columns, leave GeneSymbol untouched.
+exprs_linear <- exprs_annotated
+exprs_linear[, expr_cols] <- 2^exprs_annotated[, expr_cols]
+
+cat(sprintf("Linear expression range: [%.2f, %.2f]\n",
+            min(as.matrix(exprs_linear[, expr_cols])),
+            max(as.matrix(exprs_linear[, expr_cols]))))
+
+out_linear <- "results/tables/IFNA_paired_bulk_expression_linear.txt"
+write.table(exprs_linear, out_linear, sep="\t", quote=FALSE, row.names=FALSE)
+cat(sprintf("CIBERSORTx linear file written to:\n  %s\n", out_linear))
+
+cat("\n── Upload instructions ──────────────────────────────────────────────────\n")
+cat("For CIBERSORTx (paired IFN-alpha fractions):\n")
+cat("  Mixture file:", basename(out_linear), "\n")
+cat("  Enable S-Mode batch correction, DISABLE quantile normalisation.\n")
+cat("For bMIND / TCA / GSVA (paired analysis):\n")
+cat("  Use:", basename(out_log2), "(log2 RMA)\n")
+
+# ── 6. Save patient mapping ───────────────────────────────────────────────────
 df_paired$SampleName <- gsub("\\.CEL$", "", df_paired$Basename)
 write.csv(df_paired[, c("SampleName", "PatientCode", "Timepoint")], 
           "results/tables/IFNA_patient_mapping.csv", row.names=FALSE)

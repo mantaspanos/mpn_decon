@@ -13,8 +13,8 @@ suppressPackageStartupMessages({
 })
 
 cat("=== Step 1: Loading Data ===\n")
-bulk_file <- "results/tables/IFNA_paired_bulk_expression.txt"
-frac_file <- "results/tables/CIBERSORTx_IFNA_paired_bulk_expression.csv"
+bulk_file <- "results/tables/IFNA_paired_bulk_expression_log2.txt"
+frac_file <- "results/tables/CIBERSORTx_IFNA_paired_bulk_expression_linear.csv"
 map_file  <- "results/tables/IFNA_patient_mapping.csv"
 
 if (!file.exists(bulk_file) || !file.exists(frac_file)) {
@@ -62,7 +62,8 @@ cat("=== Step 4: Loading Gene Sets ===\n")
 gmt_files <- c(
   "data/03_genesets/h.all.v6.2.symbols.gmt",
   "data/03_genesets/BIOCARTA_TH1TH2_PATHWAY.gmt",
-  "data/03_genesets/MPN_Robust_Exhaustion.gmt"
+  "data/03_genesets/MPN_Robust_Exhaustion.gmt",
+  "data/03_genesets/YAO_21_ISG_PANEL.gmt"
 )
 
 parse_gmt <- function(path) {
@@ -112,7 +113,7 @@ for (comp in names(compartment_keys)) {
 }
 
 cat("=== Step 6: Paired Statistical Testing ===\n")
-focus_sets <- c("CYT_SCORE", "HALLMARK_IL2_STAT5_SIGNALING", "HALLMARK_OXIDATIVE_PHOSPHORYLATION", "HALLMARK_GLYCOLYSIS", "MPN_Robust_Exhaustion")
+focus_sets <- c("CYT_SCORE", "HALLMARK_IL2_STAT5_SIGNALING", "HALLMARK_OXIDATIVE_PHOSPHORYLATION", "HALLMARK_GLYCOLYSIS", "MPN_Robust_Exhaustion", "YAO_21_ISG_PANEL")
 
 results_list <- list()
 plot_data <- data.frame()
@@ -162,6 +163,9 @@ print(res_df)
 
 cat("=== Step 7: Generating Paired Plots ===\n")
 dir.create("results/figures/ifna_recovery", showWarnings = FALSE, recursive = TRUE)
+
+write.csv(plot_data, "results/tables/IFNA_plot_data.csv", row.names = FALSE)
+cat("Saved IFNA_plot_data.csv for figure generation.\n")
 
 plot_data$TimepointLabel <- factor(plot_data$TimepointLabel, levels = c("Baseline", "IFN-alpha2"))
 
