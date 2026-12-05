@@ -77,28 +77,30 @@ mpn_decon/
 
 ## Data Sources
 
-| Accession | Study | Batch | n (raw) | Treated excluded |
-|-----------|-------|-------|---------|-----------------|
-| [GSE26049](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE26049) | Skov et al., *Eur J Haematol* 2011 | `_a_` | 90 | 8 |
-| [GSE61629](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE61629) | Skov et al., *PLoS ONE* 2014 | `_b_` | 66 | 33 |
-| [GSE57793](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE57793) | Skov et al., *PLoS ONE* 2016 | `_c_` | 124 | 57 |
-| [GSE244589](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE244589) | He et al. 2024 | scRNA backbone | — | — |
-| [GSE188288](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE188288) | Grieshaber-Bouyer et al. 2021 | Neutrophil reference | — | — |
+All analyses use exclusively publicly deposited NCBI GEO datasets. Every microarray sample maps 1-to-1 to a public GSM accession on Affymetrix HG-U133 Plus 2.0 (`GPL570`).
 
-**Baseline analysis cohort (after exclusions): n = 182** (161 MPN patients + 21 Healthy Controls)  
-(ET n=45, PV n=91, PMF n=25, Healthy Controls n=21)
+| Accession | Study | Batch | n (raw) | Excluded (baseline) | Retained (baseline) |
+|-----------|-------|-------|---------|---------------------|---------------------|
+| [GSE26049](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE26049) | Skov et al., *Eur J Haematol* 2011 | `dt1` (`_a_` / `Ctrl_`) | 90 *(excludes 1 ambiguous MPD, `GSM639680`)* | 8 cytoreductively treated | **82** (`21` Controls + `61` MPN) |
+| [GSE61629](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE61629) / [GSE57793](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE57793) | Skov et al., *PLoS ONE* 2014 / 2016 | `dt2` (`_b_`) | 66 (`GSE57793`; 33 baseline shared with `GSE61629`) | 33 on-treatment IFN-α2 | **33** untreated MPN |
+| [GSE244589](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE244589) | He et al. 2024 | scRNA backbone | — | — | Used for scRNA-seq validation & reference |
+| [GSE188288](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE188288) | Grieshaber-Bouyer et al. 2021 | Neutrophil reference | — | — | Used for scRNA-seq reference |
+
+**Baseline analysis cohort (after exclusions): n = 115** (**94 MPN patients** + **21 Healthy Controls**)  
+(ET n = 24, PV n = 57, PMF n = 13, Healthy Controls n = 21)
+
+**Paired longitudinal IFN-α2 cohort (`GSE57793`): n = 66 arrays (33 matched baseline + on-treatment pairs)**
 
 | GEO Accession | Batch ID | Healthy Controls | ET | PV | PMF | Total MPN |
 |:---|:---:|:---:|:---:|:---:|:---:|:---:|
-| **GSE26049** | `_a_` | 21 | 16 | 36 | 8 | **60** |
-| **GSE61629** | `_b_` | — | 8 | 22 | 4 | **34** |
-| **GSE57793** | `_c_` | — | 21 | 33 | 13 | **67** |
-| **Total** | **All** | **21** | **45** | **91** | **25** | **161** |
+| **GSE26049** | `dt1` | 21 | 16 | 36 | 9 | **61** |
+| **GSE61629 / GSE57793** | `dt2` | — | 8 | 21 | 4 | **33** |
+| **Total** | **All** | **21** | **24** | **57** | **13** | **94** |
 
-> **Note on the missing 183rd sample:** GSM639680 ("MPD") from GSE26049 is
-> excluded. It carries an ambiguous clinical label that cannot be mapped to
-> ET, PV, or PMF without additional clinical data not present in the public
-> record. See `src/download_geo_cel_files.R` §2 for the full rationale.
+### Data Provenance Note
+- **Public GEO-only cohort (`n = 115` baseline; `n = 94` MPN):** An earlier internal version of this pipeline included an unpublished collaborator microarray batch (`_c_` / `dt3`, 124 raw arrays; 67 untreated MPN) that was not deposited in NCBI GEO. To ensure complete public reproducibility and 1-to-1 traceability of every sample to a public GSM accession, the unpublished `_c_` batch was removed entirely and all baseline analyses were re-run strictly on public GEO archives (`GSE26049` and `GSE61629`/`GSE57793`, MD5-verified 90/90 and 66/66 against the original archives).
+- **Correction of `treated_dt2` exclusion ID (`PV_b_417_X2_21`):** In `src/prepare_bulk_for_cibersort.R`, a typo in the on-treatment exclusion list (`PV_b_417_X2_18`) was corrected to `PV_b_417_X2_21` (`GSM1388622`), ensuring all 33 on-treatment IFN-α2 arrays in `GSE57793` are properly excluded from the baseline cohort (33 untreated MPN retained in `dt2`, bringing total baseline MPN to `n = 94`).
+- **Exclusion of ambiguous MPD sample (`GSM639680`):** `GSM639680` ("MPD") from `GSE26049` carries a non-specific clinical label that does not map to ET, PV, or PMF and is excluded from all analyses (see `src/download_geo_cel_files.R`).
 
 ---
 
@@ -128,13 +130,13 @@ bash run_pipeline.sh sc
 
 ### Phase 2 — Bulk Data Download & RMA Preprocessing
 
-Downloads all three GEO microarray cohorts and produces the joint RMA matrix.
+Downloads the two public GEO microarray cohorts (`GSE26049` and `GSE57793`, which includes the 33 `GSE61629` baseline arrays plus their 33 paired IFN-α2 arrays) and produces the joint RMA matrix.
 
 | Step | Script | Description |
 |------|--------|-------------|
-| 1 | `src/download_geo_cel_files.R` | Download CEL files from GEO; rename to `_a_/_b_/_c_` convention |
-| 2 | `src/prepare_bulk_for_cibersort.R` | Joint RMA normalisation; exclude treated samples; annotate probes → genes |
-| 3 | `src/prepare_ifna_matrix.R` | Process paired IFN-alpha treatment CEL files for paired recovery analysis |
+| 1 | `src/download_geo_cel_files.R` | Download CEL files from GEO (`GSE26049`, `GSE57793`); verify MD5 manifest |
+| 2 | `src/prepare_bulk_for_cibersort.R` | Joint RMA normalisation (156 raw arrays); exclude 41 treated samples (`n = 115` baseline); annotate probes → genes |
+| 3 | `src/prepare_ifna_matrix.R` | Process paired IFN-alpha2 treatment CEL files (`GSE57793`, 66 arrays / 33 pairs) |
 
 ```bash
 bash run_pipeline.sh bulk
@@ -184,8 +186,8 @@ Runs bMIND, TCA, and bulk GSVA on the RMA matrix using CIBERSORTx cell fractions
 |------|--------|-------------|
 | 1 | `src/derive_exhaustion_signature.R` | Fetch Wherry CD8 exhaustion + Yao ISG signatures from MSigDB |
 | 2 | `src/run_enrichment_scoring.R` | GSVA, ssGSEA, singscore on bulk matrix |
-| 3 | `src/run_bmind.R` | bMIND Bayesian CTS expression imputation |
-| 4 | `src/run_tca.R` | TCA (Tensor Composition Analysis) CTS imputation |
+| 3 | `src/run_bmind_subset.R` | bMIND Bayesian CTS expression imputation on target signature genes (`set.seed(42)`) |
+| 4 | `src/run_tca.R` | TCA (Tensor Composition Analysis) CTS imputation (`set.seed(42)`) |
 | 5 | `src/run_gedit.sh` | GEDIT proportion estimation (Python, optional validation) |
 
 ```bash
@@ -202,13 +204,15 @@ bash run_pipeline.sh deconv
 | Step | Script | Description |
 |------|--------|-------------|
 | 1 | `src/analyze_bmind_cd8.R` | CD8 exhaustion + metabolic signatures in bMIND imputed compartment |
-| 2 | `src/analyze_bmind_cd4_specificity.R` | CD4 specificity control (confirms CD8-specific signal) |
-| 3 | `src/check_batch_stratified_correlation.R` | Correlation stability across GSE batches |
-| 4 | `src/benchmark_tca_and_proportions.R` | TCA vs bMIND method agreement |
-| 5 | `src/compute_discriminator_gene_correlations.R` | Section 1 discriminator gene correlation metrics |
-| 6 | `src/run_ifna_recovery_analysis.R` | IFN-alpha2 paired treatment recovery (ISG positive control) |
-| 7 | `src/check_isg_outlier_robustness.R` | ISG result robustness to outlier removal |
-| 8 | `src/check_bulk_isg.R` | ISG signal confirmation in raw bulk data |
+| 2 | `src/analyze_bmind_cd4_specificity.R` | CD4 specificity control (confirms pan-T-cell coupling) |
+| 3 | `src/check_batch_stratified_correlation.R` | Correlation stability across the 2 public GEO batches (`GSE26049`, `GSE61629/GSE57793`) |
+| 4 | `src/run_bmind_microenvironment_correlation.R` | Microenvironment bulk ROS & Parainflammation vs CD8+ OxPhos/CYT |
+| 5 | `src/benchmark_tca_and_proportions.R` | TCA vs scRNA-seq lineage specificity & proportion concordance |
+| 6 | `src/compute_discriminator_gene_correlations.R` | Section 1 discriminator gene correlation metrics |
+| 7 | `src/run_ifna_recovery_analysis.R` | IFN-alpha2 paired treatment recovery in `GSE57793` (TCA + 21-gene Yao ISG control) |
+| 8 | `src/calculate_ifna_effect_sizes.R` | Paired mean differences and 95% CIs (`GSE57793`) |
+| 9 | `src/check_isg_outlier_robustness.R` | ISG result robustness to outlier removal (`YAO_21_ISG_PANEL`) |
+| 10 | `src/check_bulk_isg.R` | ISG signal confirmation in raw bulk data |
 
 ```bash
 bash run_pipeline.sh stats
