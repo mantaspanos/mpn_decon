@@ -83,7 +83,7 @@ final_plot <- panel_a + panel_b + panel_c + panel_d + panel_e +
   plot_layout(design = layout) +
   plot_annotation(
     title = "IFN-alpha Treatment Fails to Rescue CD8+ Metabolic Paralysis",
-    subtitle = "Paired baseline vs. on-treatment analysis of CD8+ T-cells",
+    subtitle = "Paired baseline vs. on-treatment TCA-imputed CD8+ T-cells (GSE57793)",
     tag_levels = 'A'
   ) & 
   theme(plot.tag = element_text(size = 18, face = "bold"),

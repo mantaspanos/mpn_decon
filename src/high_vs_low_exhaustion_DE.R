@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 # src/high_vs_low_exhaustion_DE.R
 #
-# Stratifies MPN patients (n=162) into High vs Low CD8 Exhaustion groups
+# Stratifies MPN patients into High vs Low CD8 Exhaustion groups
 # and performs differential gene expression on the bMIND-imputed CD8 matrix.
 # This identifies the specific genes driving the exhaustion/metabolic phenotype.
 

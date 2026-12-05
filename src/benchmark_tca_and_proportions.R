@@ -59,8 +59,9 @@ if (file.exists(frac_file)) {
     NK_cells   = (frac_raw$`NK cells resting` + frac_raw$`NK cells activated`) * 100
   )
   
-  # EXCLUDE Healthy controls to match the MPN-only analysis (n=162)
+  # EXCLUDE Healthy controls to match the MPN-only analysis
   bulk_prop <- bulk_prop[!grepl("^Ctrl", bulk_prop$Sample), ]
+  n_mpn_bulk <- nrow(bulk_prop)
   
   bulk_summary <- bulk_prop %>%
     pivot_longer(-Sample, names_to = "Lineage", values_to = "Percentage") %>%
@@ -68,6 +69,7 @@ if (file.exists(frac_file)) {
     summarise(
       Bulk_Mean_Pct = mean(Percentage),
       Bulk_SD_Pct   = sd(Percentage),
+      N_MPN         = n_mpn_bulk,
       .groups = "drop"
     )
   
@@ -182,3 +184,8 @@ p_bench <- ggplot(disc_df, aes(x = scRNA_Real_CD8, y = TCA_Imputed_CD8)) +
 ggsave(file.path(OUT_DIR, "TCA_vs_scRNA_CD8_discriminator_benchmark.pdf"), p_bench, width = 7, height = 6)
 
 cat("\nDone! Gold-standard validation artifacts written to:", OUT_DIR, "\n")
+
+dir.create("logs", recursive = TRUE, showWarnings = FALSE)
+sink("logs/benchmark_tca_and_proportions_sessionInfo.txt")
+print(sessionInfo())
+sink()

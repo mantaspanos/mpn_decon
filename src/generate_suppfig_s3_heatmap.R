@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 # src/generate_suppfig_heatmap.R
 # Generates Supplementary Figure S3: Comprehensive Pathway Score Heatmap
-# All 162 MPN patients x 4 CD8+ pathways, with hierarchical clustering and
+# All MPN patients x 4 CD8+ pathways, with hierarchical clustering and
 # subtype annotation bars.
 
 suppressPackageStartupMessages({
@@ -58,7 +58,7 @@ pheatmap(
   clustering_method  = "ward.D2",
   cluster_rows       = TRUE,
   cluster_cols       = TRUE,
-  show_colnames      = FALSE,          # 162 sample IDs too dense
+  show_colnames      = FALSE,          # sample IDs too dense for column labels
   fontsize_row       = 14,
   fontsize           = 12,
   border_color       = NA,

@@ -146,7 +146,7 @@ p4 <- make_scatter("Bulk_ROS", "CD8_CYT",
 final_plot <- (p1 | p2) / (p3 | p4) +
   plot_annotation(
     title    = "Inflammatory Microenvironment Correlates with CD8+ Metabolic Suppression",
-    subtitle = "MPN-only (n=162), bMIND-imputed CD8+ scores",
+    subtitle = sprintf("MPN-only (n=%d), bMIND-imputed CD8+ scores", nrow(df)),
     tag_levels = 'A'
   ) &
   theme(plot.tag = element_text(size = 18, face = "bold"),

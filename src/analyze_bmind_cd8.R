@@ -107,7 +107,7 @@ tables_dir <- "results/tables/bmind_cd8_analysis"
 dir.create(tables_dir, showWarnings = FALSE, recursive = TRUE)
 
 # Per Methods §2.5.3: subtype comparisons exclude Healthy (batch-confounded).
-# Statistical tests (KW + post-hoc) run on MPN-only (n=162).
+# Statistical tests (KW + post-hoc) run on MPN-only samples.
 # Boxplots retain Healthy for visual reference only.
 mpn_only_df <- scores_df %>% filter(Condition %in% c("ET", "PV", "PMF"))
 mpn_only_df$Condition <- droplevels(mpn_only_df$Condition)
@@ -253,3 +253,8 @@ if (length(exh_feat) == 1 && length(meta_feats) > 0) {
 cat("\n=== ALL DONE ===\n")
 cat("Plots saved to:", out_dir, "\n")
 cat("Tables saved to:", tables_dir, "\n")
+
+dir.create("logs", recursive = TRUE, showWarnings = FALSE)
+sink("logs/analyze_bmind_cd8_sessionInfo.txt")
+print(sessionInfo())
+sink()

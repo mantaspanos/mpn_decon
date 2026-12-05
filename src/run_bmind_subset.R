@@ -73,6 +73,8 @@ cat(sprintf("Subsetting from %d total genes down to %d target signature genes...
 bulk_mat_sub <- bulk_mat[target_genes, ]
 
 cat("\n=== Running bMIND on Subset ===\n")
+# Set explicit seed for reproducible MCMC estimation
+set.seed(42)
 # Run bMIND strictly on the reduced gene set.
 # We use the uppercase bMIND() function which matches our main pipeline,
 # and explicitly provide the sample_id to prevent subscript errors.
@@ -99,3 +101,9 @@ out_file <- "results/tables/bmind_subset/bMIND_subset_expression.rds"
 saveRDS(bmind_res, out_file)
 
 cat("Successfully saved bMIND subset results to:", out_file, "\n")
+
+dir.create("logs", recursive = TRUE, showWarnings = FALSE)
+sink("logs/run_bmind_subset_sessionInfo.txt")
+cat("Script: src/run_bmind_subset.R\nSeed: 42\n\n")
+print(sessionInfo())
+sink()

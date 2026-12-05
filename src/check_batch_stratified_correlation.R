@@ -2,17 +2,15 @@
 # src/check_batch_stratified_correlation.R
 #
 # Purpose: Verify that the Exhaustion–OxPhos INVERSE correlation in CD8+ T-cells
-#          (r = -0.56 from bMIND analysis) holds independently within each GEO
-#          study batch (GSE26049, GSE61629, GSE57793).
+#          (from bMIND analysis) holds independently within each public GEO
+#          study batch (GSE26049 and GSE61629/GSE57793).
 #
 # IMPORTANT: This uses the bMIND-imputed expression (bMIND_subset_expression.rds)
-#            with ssGSEA scoring, NOT the TCA scores. These are different methods
-#            and only bMIND produced the r = -0.56 result cited in the manuscript.
+#            with GSVA scoring, NOT the TCA scores.
 #
 # Batch assignment is derived from sample name prefix:
 #   _a_ prefix or ^Ctrl => GSE26049 (dt1)
-#   _b_ prefix          => GSE61629 (dt2)
-#   _c_ prefix          => GSE57793 (dt3)
+#   _b_ prefix          => GSE61629/GSE57793 (dt2)
 
 suppressPackageStartupMessages({
   library(dplyr)
@@ -69,8 +67,7 @@ scores_df <- scores_df %>%
     ),
     Batch = case_when(
       grepl("_a_", Sample) | grepl("^Ctrl", Sample) ~ "GSE26049 (dt1)",
-      grepl("_b_", Sample)                           ~ "GSE61629 (dt2)",
-      grepl("_c_", Sample)                           ~ "GSE57793 (dt3)",
+      grepl("_b_", Sample)                           ~ "GSE61629/GSE57793 (dt2)",
       TRUE ~ "Unknown"
     )
   )
@@ -115,4 +112,9 @@ for (i in seq_len(nrow(results_df))) {
 out_file <- "results/tables/bmind_cd8_analysis/batch_stratified_correlation_bmind.csv"
 write.csv(results_df, out_file, row.names = FALSE)
 cat(sprintf("\nSaved to: %s\n", out_file))
+
+dir.create("logs", recursive = TRUE, showWarnings = FALSE)
+sink("logs/check_batch_stratified_correlation_sessionInfo.txt")
+print(sessionInfo())
+sink()
 cat("=== DONE ===\n")

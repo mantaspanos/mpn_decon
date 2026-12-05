@@ -240,7 +240,7 @@ p_focus <- ggplot(plot_df_focus, aes(x = Subtype, y = Percentage, fill = Subtype
   facet_wrap(~CellType_Label, scales = "free_y", ncol = 3) +
   labs(
     title    = "Immune Cell Composition by MPN Subtype",
-    subtitle = "CIBERSORTx LM22 deconvolution of bulk microarray (n=183 samples)",
+    subtitle = sprintf("CIBERSORTx LM22 deconvolution of bulk microarray (n=%d samples)", nrow(frac_df)),
     x = NULL, y = "Estimated Cell Fraction (%)"
   ) +
   theme_bw(base_size = 12) +

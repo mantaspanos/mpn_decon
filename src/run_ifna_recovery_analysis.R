@@ -46,6 +46,7 @@ keep_ct <- unique(c(keep_ct, intersect(critical_ct, names(col_means))))
 frac <- frac[, keep_ct, drop = FALSE]
 frac <- frac / rowSums(frac)
 
+set.seed(42)
 cat(sprintf("Running TCA with %d filtered cell types.\n", ncol(frac)))
 tca.mdl <- tca(X = as.matrix(bulk), W = as.matrix(frac), parallel = TRUE, max_iter = 3)
 
@@ -185,4 +186,9 @@ for (comp in unique(plot_data$Compartment)) {
   ggsave(sprintf("results/figures/ifna_recovery/Paired_Recovery_%s.pdf", comp), p, width=10, height=8)
 }
 
+dir.create("logs", recursive = TRUE, showWarnings = FALSE)
+sink("logs/run_ifna_recovery_analysis_sessionInfo.txt")
+cat("Script: src/run_ifna_recovery_analysis.R\nSeed: 42\n\n")
+print(sessionInfo())
+sink()
 cat("=== DONE ===\n")

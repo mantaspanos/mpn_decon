@@ -10,7 +10,7 @@ suppressPackageStartupMessages({
 
 cat("=== Step 1: Identifying perfectly matched paired CEL files ===\n")
 
-cel_dir <- "data/00_raw/MPN_microarray_CEL"
+cel_dir <- "data/00_raw/GSE57793"
 all_b_files <- list.files(cel_dir, pattern=".*_b_.*\\.CEL$", full.names=TRUE)
 basenames <- basename(all_b_files)
 
@@ -118,3 +118,8 @@ df_paired$SampleName <- gsub("\\.CEL$", "", df_paired$Basename)
 write.csv(df_paired[, c("SampleName", "PatientCode", "Timepoint")], 
           "results/tables/IFNA_patient_mapping.csv", row.names=FALSE)
 cat("Saved patient mapping to results/tables/IFNA_patient_mapping.csv\n")
+
+dir.create("logs", recursive = TRUE, showWarnings = FALSE)
+sink("logs/prepare_ifna_matrix_sessionInfo.txt")
+print(sessionInfo())
+sink()

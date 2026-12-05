@@ -24,7 +24,11 @@ wide_no_outlier <- wide %>% filter(PatientCode != outlier_patient)
 wt_all <- wilcox.test(wide$Post, wide$Pre, paired=TRUE, exact=FALSE)
 wt_no_outlier <- wilcox.test(wide_no_outlier$Post, wide_no_outlier$Pre, paired=TRUE, exact=FALSE)
 
-cat(sprintf("Original Paired Wilcoxon p-value (n=%d): %.4f\n", nrow(wide), wt_all$p.value))
-cat(sprintf("Without Outlier Paired Wilcoxon p-value (n=%d): %.4f\n", nrow(wide_no_outlier), wt_no_outlier$p.value))
+cat(sprintf("Original Paired Wilcoxon p-value (n=%d): %.3e\n", nrow(wide), wt_all$p.value))
+cat(sprintf("Without Outlier Paired Wilcoxon p-value (n=%d): %.3e\n", nrow(wide_no_outlier), wt_no_outlier$p.value))
 
+dir.create("logs", recursive = TRUE, showWarnings = FALSE)
+sink("logs/check_isg_outlier_robustness_sessionInfo.txt")
+print(sessionInfo())
+sink()
 cat("==================================================\n")

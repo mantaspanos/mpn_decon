@@ -162,6 +162,7 @@ cat(sprintf("\nPhenotype: %d Healthy, %d MPN patients\n",
 cat("\n=== Step 5: Running bMIND CTS-DE (MPN vs Healthy) ===\n")
 cat("This may take several minutes (Bayesian model fitting per cell type)...\n")
 
+set.seed(42)
 t_start <- proc.time()
 bmind_result <- tryCatch({
   bmind_de(
@@ -295,3 +296,9 @@ cat("Files written:\n")
 cat("  results/tables/bMIND_CTS_expression.rds\n")
 cat("  results/tables/bMIND_CTS_de_results.rds  (if bmind_de succeeded)\n")
 cat("  results/tables/bMIND_top_de_<celltype>.csv  (one per cell type)\n")
+
+dir.create("logs", recursive = TRUE, showWarnings = FALSE)
+sink("logs/run_bmind_sessionInfo.txt")
+cat("Script: src/run_bmind.R\nSeed: 42\n\n")
+print(sessionInfo())
+sink()

@@ -104,10 +104,11 @@ for (ct in existing_types) {
 }
 
 cat("Assembling panels...\n")
+n_mpn_cd4 <- nrow(df)
 final_plot <- wrap_plots(plots, ncol = 3, guides = "collect") +
   plot_annotation(
     title = "Exhaustion–OxPhos Inverse Coupling is Conserved Across CD4+ T-Cell Lineages",
-    subtitle = "bMIND-imputed CD4+ compartment scores in MPN patients (n=162)",
+    subtitle = sprintf("bMIND-imputed CD4+ compartment scores in MPN patients (n=%d)", n_mpn_cd4),
     tag_levels = 'A'
   ) &
   theme(plot.tag = element_text(size = 16, face = "bold"),

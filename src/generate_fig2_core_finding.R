@@ -23,12 +23,12 @@ if (!file.exists(scores_file)) {
 scores_df <- read.csv(scores_file, stringsAsFactors = FALSE)
 
 # Filter for MPN only (exclude Healthy) for correlation analysis
-# Per methods: n=162
 mpn_df <- scores_df %>% 
   filter(Condition %in% c("ET", "PV", "PMF")) %>%
   mutate(Condition = factor(Condition, levels = c("ET", "PV", "PMF")))
 
-cat(sprintf("Loaded %d MPN samples.\n", nrow(mpn_df)))
+n_mpn <- nrow(mpn_df)
+cat(sprintf("Loaded %d MPN samples.\n", n_mpn))
 
 # Color palette for subtypes
 subtype_colors <- c("ET" = "#E84855", "PV" = "#F6AE2D", "PMF" = "#5C4D7D", "Pooled" = "#2b2d42")
@@ -61,7 +61,7 @@ panel_a <- create_scatter(mpn_df,
                           x_var = "MPN_Robust_Exhaustion", 
                           y_var = "OXIDATIVE_PHOSPHORYLATION", 
                           title = "Metabolic Paralysis", 
-                          subtitle = "Pooled MPN (n=162)",
+                          subtitle = sprintf("Pooled MPN (n=%d)", n_mpn),
                           color_val = subtype_colors["Pooled"])
 
 # For faceted, we use the aes(color=Condition) so each gets its own color
@@ -86,7 +86,7 @@ panel_c <- create_scatter(mpn_df,
                           x_var = "MPN_Robust_Exhaustion", 
                           y_var = "CYT_Score", 
                           title = "Cytotoxicity (Control)", 
-                          subtitle = "Pooled MPN (n=162)",
+                          subtitle = sprintf("Pooled MPN (n=%d)", n_mpn),
                           color_val = subtype_colors["Pooled"])
 
 panel_d <- ggscatter(mpn_df, x = "MPN_Robust_Exhaustion", y = "CYT_Score",

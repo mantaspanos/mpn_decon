@@ -150,6 +150,7 @@ print(table(meta$Cohort))
 cat("\n=== Step 4: Fitting TCA Model ===\n")
 cat("This may take several minutes...\n")
 
+set.seed(42)
 t_start <- proc.time()
 tca_mdl <- tryCatch({
   tca(
@@ -458,3 +459,9 @@ cat("  results/tables/TCA_CTS_expression.rds      (per-cell-type expression tens
 cat("  results/tables/TCA_cd8_ssGSEA_scores.csv   (ssGSEA on imputed CD8 compartment)\n")
 cat("  results/tables/TCA_reg_<celltype>.csv      (tcareg CTS-DE per cell type)\n")
 cat("  results/figures/tca/cd8_exhaustion_ssgsea_boxplot.pdf\n")
+
+dir.create("logs", recursive = TRUE, showWarnings = FALSE)
+sink("logs/run_tca_sessionInfo.txt")
+cat("Script: src/run_tca.R\nSeed: 42\n\n")
+print(sessionInfo())
+sink()

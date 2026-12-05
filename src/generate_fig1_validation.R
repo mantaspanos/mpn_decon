@@ -42,20 +42,31 @@ bulk_df$Lineage <- lineage_map_bulk[bulk_df$Lineage]
 # Subset sc_df to only the mapped lineages
 sc_df <- sc_df %>% filter(CellType %in% lineage_map_bulk)
 
+# Determine bulk MPN sample count dynamically
+if ("N_MPN" %in% colnames(bulk_df) && !is.na(bulk_df$N_MPN[1])) {
+  n_bulk_mpn <- as.integer(bulk_df$N_MPN[1])
+} else {
+  meta_tmp <- read.table("results/tables/MPN_bulk_sample_metadata.txt",
+                         header = TRUE, sep = "\t", stringsAsFactors = FALSE)
+  n_bulk_mpn <- sum(meta_tmp$Disease != "Control")
+}
+bulk_label <- sprintf("CIBERSORTx (Bulk, n=%d)", n_bulk_mpn)
+sc_label   <- "scRNA-seq (GSE244589, n=5)"
+
 # Combine into a long format
 plot_df_a <- data.frame(
   Lineage = c(bulk_df$Lineage, sc_df$CellType),
   Mean = c(bulk_df$Bulk_Mean_Pct, sc_df$scRNA_Mean_Pct),
   SD = c(bulk_df$Bulk_SD_Pct, sc_df$scRNA_SD_Pct),
-  Source = c(rep("CIBERSORTx (Bulk, n=162)", nrow(bulk_df)), 
-             rep("scRNA-seq (GSE244589, n=5)", nrow(sc_df)))
+  Source = c(rep(bulk_label, nrow(bulk_df)), 
+             rep(sc_label, nrow(sc_df)))
 )
 
 # Order lineages for plotting
 plot_df_a$Lineage <- factor(plot_df_a$Lineage, levels = c("Monocytes", "B cells", "NK cells", "CD8+ T cells"))
 
 # Modern color palette
-source_colors <- c("CIBERSORTx (Bulk, n=162)" = "#2E86AB", "scRNA-seq (GSE244589, n=5)" = "#E84855")
+source_colors <- setNames(c("#2E86AB", "#E84855"), c(bulk_label, sc_label))
 
 panel_a <- ggplot(plot_df_a, aes(x = Lineage, y = Mean, color = Source)) +
   geom_point(position = position_dodge(width = 0.5), size = 3) +

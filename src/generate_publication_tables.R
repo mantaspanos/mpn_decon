@@ -16,20 +16,60 @@ out_dir <- "results/tables/publication"
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
 # -----------------------------------------------------------------------------
-# Table 1: Cohort Demographics
+# Table 1: Cohort Demographics (computed dynamically from sample metadata)
 # -----------------------------------------------------------------------------
 cat("Building Table 1: Cohort Demographics...\n")
 
-table1_data <- data.frame(
-  Study = c("GSE26049", "GSE61629", "GSE57793", "Total"),
-  Batch = c("dt1", "dt2", "dt3", "All"),
-  Control = c("21", "—", "—", "21"),
-  ET = c("16", "8", "21", "45"),
-  PV = c("36", "22", "33", "91"),
-  PMF = c("8", "4", "13", "25"),
-  Total_MPN = c("60", "34", "67", "161"),
+meta_file <- "results/tables/MPN_bulk_sample_metadata.txt"
+if (!file.exists(meta_file)) {
+  stop("Missing sample metadata file: ", meta_file, ". Run prepare_bulk_for_cibersort.R first.")
+}
+meta_df <- read.table(meta_file, header = TRUE, sep = "\t", stringsAsFactors = FALSE)
+
+cohort_specs <- data.frame(
+  Cohort_Match = c("GSE26049 (dt1)", "GSE61629/GSE57793 (dt2)"),
+  Study        = c("GSE26049", "GSE61629 / GSE57793"),
+  Batch        = c("dt1", "dt2"),
   stringsAsFactors = FALSE
 )
+
+rows_list <- lapply(seq_len(nrow(cohort_specs)), function(i) {
+  sub <- meta_df %>% filter(Cohort == cohort_specs$Cohort_Match[i])
+  n_ctrl <- sum(sub$Disease == "Control")
+  n_et   <- sum(sub$Disease == "ET")
+  n_pv   <- sum(sub$Disease == "PV")
+  n_pmf  <- sum(sub$Disease == "PMF")
+  data.frame(
+    Study     = cohort_specs$Study[i],
+    Batch     = cohort_specs$Batch[i],
+    Control   = if (n_ctrl > 0) as.character(n_ctrl) else "—",
+    ET        = as.character(n_et),
+    PV        = as.character(n_pv),
+    PMF       = as.character(n_pmf),
+    Total_MPN = as.character(n_et + n_pv + n_pmf),
+    stringsAsFactors = FALSE
+  )
+})
+
+n_ctrl_tot <- sum(meta_df$Disease == "Control")
+n_et_tot   <- sum(meta_df$Disease == "ET")
+n_pv_tot   <- sum(meta_df$Disease == "PV")
+n_pmf_tot  <- sum(meta_df$Disease == "PMF")
+n_mpn_tot  <- n_et_tot + n_pv_tot + n_pmf_tot
+
+total_row <- data.frame(
+  Study     = "Total",
+  Batch     = "All",
+  Control   = as.character(n_ctrl_tot),
+  ET        = as.character(n_et_tot),
+  PV        = as.character(n_pv_tot),
+  PMF       = as.character(n_pmf_tot),
+  Total_MPN = as.character(n_mpn_tot),
+  stringsAsFactors = FALSE
+)
+
+table1_data <- do.call(rbind, c(rows_list, list(total_row)))
+print(table1_data, row.names = FALSE)
 
 if (has_gt) {
   gt_table1 <- table1_data %>%
@@ -56,7 +96,7 @@ if (has_gt) {
       locations = cells_body(rows = nrow(table1_data))
     ) %>%
     tab_source_note(
-      source_note = md("*Note: Healthy controls (n=21, all from GSE26049) were excluded from all MPN subtype comparisons due to batch confounding (Methods §2.1).*")
+      source_note = md(sprintf("*Note: Healthy controls (n=%d, all from GSE26049) were excluded from all MPN subtype comparisons due to batch confounding (Methods §2.1).*", n_ctrl_tot))
     )
 
   gtsave(gt_table1, file.path(out_dir, "Table1_Cohort_Demographics.html"))
@@ -96,7 +136,7 @@ if (file.exists(effect_file)) {
       gt() %>%
       tab_header(
         title = md("**Supplementary Table S1. Paired Treatment Effect Sizes for IFN-α Therapy**"),
-        subtitle = "Baseline vs. on-treatment (IFN-α) bMIND-imputed CD8+ T-cell pathway scores (n=33 matched pairs, GSE61629)."
+        subtitle = sprintf("Baseline vs. on-treatment (IFN-α) TCA-imputed CD8+ T-cell pathway scores (n=%d matched pairs, GSE57793).", eff_df_clean$N_Pairs[1])
       ) %>%
       cols_label(
         Pathway = md("**Pathway / Signature**"),
@@ -120,4 +160,8 @@ if (file.exists(effect_file)) {
   cat("Supp Table S1 saved to results/tables/publication/\n")
 }
 
+dir.create("logs", recursive = TRUE, showWarnings = FALSE)
+sink("logs/generate_publication_tables_sessionInfo.txt")
+print(sessionInfo())
+sink()
 cat("\n=== ALL TABLES GENERATED SUCCESSFULLY ===\n")
