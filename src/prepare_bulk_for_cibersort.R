@@ -1,12 +1,12 @@
 ################################################################################
 # prepare_bulk_for_cibersort.R
 #
-# Purpose : Prepare the combined MPN legacy microarray cohorts (GSE26049,
-#            GSE61629, GSE57793) for deconvolution and pathway scoring.
+# Purpose : Prepare the combined public MPN microarray cohorts (GSE26049 and
+#           GSE61629/GSE57793 baseline) for deconvolution and pathway scoring.
 #
 # Key design decisions (updated from prepare_MPN_data.Rmd):
-#   1. Joint RMA normalisation across all three cohorts simultaneously.
-#      Because all three datasets come from the same Danish clinical group,
+#   1. Joint RMA normalisation across both public cohorts simultaneously.
+#      Because both datasets come from the same Danish clinical group,
 #      use the same PaxGene RNA protocol, and run on the identical Affymetrix
 #      HG-U133 Plus 2.0 platform, a single joint RMA adequately harmonises the
 #      technical variation between studies.  No ComBat is applied.
@@ -60,22 +60,20 @@ suppressPackageStartupMessages({
 
 # ── 1. Paths ──────────────────────────────────────────────────────────────────
 
-# All three GSE cohorts' CEL files must be placed in this single directory.
-# Download instructions:
-#   GSE26049  → https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE26049
-#   GSE61629  → https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE61629
-#   GSE57793  → https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE57793
-#
-# All .CEL.gz files from all three accessions go into the same folder.
-# affy::ReadAffy() will decompress .gz files automatically if needed.
+# Raw CEL files are read from the two public GEO directories populated by
+# src/download_geo_cel_files.R:
+#   data/00_raw/GSE26049/  (90 arrays: 19 ET, 41 PV, 9 PMF, 21 Controls)
+#   data/00_raw/GSE57793/  (66 arrays: 33 baseline shared w/ GSE61629 + 33 IFN-a2)
 
-CEL_DIR      <- "data/00_raw/MPN_microarray_CEL"
-OUTPUT_DIR   <- "results/tables"
+CEL_DIRS      <- c("data/00_raw/GSE26049", "data/00_raw/GSE57793")
+OUTPUT_DIR    <- "results/tables"
+LOG_DIR       <- "logs"
 OUTPUT_LOG2   <- file.path(OUTPUT_DIR, "MPN_bulk_log2_RMA.txt")
 OUTPUT_LINEAR <- file.path(OUTPUT_DIR, "MPN_bulk_linear_CIBERSORTx_input.txt")
 
-# Create output dir if absent
+# Create output/log dirs if absent
 dir.create(OUTPUT_DIR, recursive = TRUE, showWarnings = FALSE)
+dir.create(LOG_DIR,    recursive = TRUE, showWarnings = FALSE)
 
 
 # ── 2. Treated-sample exclusion lists (from original Rmd) ────────────────────
@@ -95,48 +93,36 @@ treated_dt2 <- c(
   "PV_b_250_D2_88",  "PV_b_275_K2_21",  "PV_b_314_O2_93",  "PV_b_316_B2_17",
   "PV_b_319_P2_91",  "PV_b_328_F2_14",  "PV_b_330_R2_1",   "PV_b_338_L2_27",
   "PV_b_356_Q2_64",  "PV_b_357_U2_18",  "PV_b_373_M2_88",  "PV_b_385_S2_22",
-  "PV_b_405_Z2_17",  "PV_b_417_X2_18",  "PV_b_467_T2_12",  "PV_b_482_I2_74",  # double check name
+  "PV_b_405_Z2_17",  "PV_b_417_X2_21",  "PV_b_467_T2_12",  "PV_b_482_I2_74",
   "PV_b_490_AD2_85", "PV_b_497_Y2_7",   "PV_b_504_AG2_7",  "PV_b_507_AC2_19",
   "PV_b_510_AH2_23"
 )
 
-treated_dt3 <- c(
-  "ET_c_220",  "ET_c_244",  "ET_c_432",  "ET_c_603",  "ET_c_769",
-  "ET_c_774",  "ET_c_776",  "ET_c_784",  "ET_c_797",  "ET_c_810",
-  "ET_c_831",  "ET_c_839",  "ET_c_847",  "ET_c_850",  "ET_c_858",
-  "ET_c_875",  "ET_c_877",  "ET_c_886",  "ET_c_899",
-  "PMF_c_703", "PMF_c_708", "PMF_c_714", "PMF_c_722", "PMF_c_745",
-  "PMF_c_892", "PMF_c_904", "PMF_c_936", "PMF_c_938", "PMF_c_940",
-  "PMF_c_951",
-  "PV_c_221",  "PV_c_247",  "PV_c_248",  "PV_c_254",  "PV_c_299",
-  "PV_c_400",  "PV_c_754",  "PV_c_757",  "PV_c_759",  "PV_c_764",
-  "PV_c_765",  "PV_c_781",  "PV_c_793",  "PV_c_801",  "PV_c_805",
-  "PV_c_818",  "PV_c_820",  "PV_c_824",  "PV_c_835",  "PV_c_844",
-  "PV_c_848",  "PV_c_849",  "PV_c_853",  "PV_c_860",  "PV_c_861",
-  "PV_c_881",  "PV_c_885"
-)
-
-# Build the full .CEL name list to drop
-treated_samples <- paste0(c(treated_dt1, treated_dt2, treated_dt3), ".CEL")
+# Build the full .CEL name list to drop (8 dt1 + 33 dt2 = 41 treated arrays)
+treated_samples <- paste0(c(treated_dt1, treated_dt2), ".CEL")
 cat(sprintf("Total treated samples to exclude: %d\n", length(treated_samples)))
 
 
-# ── 3. Joint RMA normalisation (all three cohorts in one run) ─────────────────
+# ── 3. Joint RMA normalisation (both public GEO cohorts in one run) ───────────
 #
-# IMPORTANT: All CEL files from GSE26049, GSE61629, and GSE57793 must be in
-# CEL_DIR together.  ReadAffy() reads them all at once so that RMA's
-# quantile-normalisation step uses the combined empirical distribution,
-# effectively harmonising the three studies without any batch correction step.
-# This is the correct and principled approach when:
-#   (a) the same platform is used across all studies, and
-#   (b) you have raw CEL files (not already-processed data).
+# ReadAffy() loads all raw CEL files from GSE26049 and GSE57793 together so
+# that RMA's quantile-normalisation step uses the combined empirical
+# distribution across all 156 arrays without any ComBat batch correction.
 
-cat("Reading CEL files from:", CEL_DIR, "\n")
-raw_data <- ReadAffy(celfile.path = CEL_DIR, cdfname = "hgu133plus2")
+cel_files <- sort(unlist(lapply(CEL_DIRS, function(d) {
+  list.files(d, pattern = "\\.CEL$", full.names = TRUE)
+})))
+if (length(cel_files) == 0) {
+  stop("No .CEL files found in: ", paste(CEL_DIRS, collapse = ", "))
+}
+
+cat("Reading", length(cel_files), "CEL files from:", paste(CEL_DIRS, collapse = ", "), "\n")
+raw_data <- ReadAffy(filenames = cel_files, cdfname = "hgu133plus2")
 
 cat("Running joint RMA normalization across all", ncol(raw_data), "arrays...\n")
-rma_eset  <- rma(raw_data)               # Output is log2-scale
+rma_eset   <- rma(raw_data)              # Output is log2-scale
 exprs_log2 <- exprs(rma_eset)            # probes × samples, log2 values
+colnames(exprs_log2) <- basename(colnames(exprs_log2))
 cat(sprintf("RMA matrix dimensions: %d probes × %d samples\n",
             nrow(exprs_log2), ncol(exprs_log2)))
 
@@ -239,9 +225,8 @@ cat(sprintf("\nFinal expression matrix: %d genes × %d samples\n",
 # 8c. Print sample-group breakdown
 sample_ids <- expr_cols
 batch_tag  <- dplyr::case_when(
-  grepl("_a_",  sample_ids) | grepl("^Ctrl", sample_ids) & !grepl("_b_|_c_", sample_ids) ~ "GSE26049 (dt1)",
-  grepl("_b_",  sample_ids) ~ "GSE61629 (dt2)",
-  grepl("_c_",  sample_ids) ~ "GSE57793 (dt3)",
+  grepl("_a_",  sample_ids) | grepl("^Ctrl", sample_ids) ~ "GSE26049 (dt1)",
+  grepl("_b_",  sample_ids) ~ "GSE61629/GSE57793 (dt2)",
   TRUE ~ "Unknown"
 )
 disease_tag <- dplyr::case_when(
@@ -344,3 +329,11 @@ cat("\n── REMINDER ───────────────────
 cat("Age regression must be done AFTER CIBERSORTx + GSVA.\n")
 cat("Include Age, Sex, and Cohort as covariates in lm() / lmer().\n")
 cat("Do NOT apply any expression-level age correction before deconvolution.\n")
+
+# ── 13. Log sessionInfo() ────────────────────────────────────────────────────
+sink(file.path(LOG_DIR, "prepare_bulk_for_cibersort_sessionInfo.txt"))
+cat("Script: src/prepare_bulk_for_cibersort.R\n")
+cat("Run timestamp:", format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z"), "\n\n")
+print(sessionInfo())
+sink()
+cat("Session info saved to logs/prepare_bulk_for_cibersort_sessionInfo.txt\n")
