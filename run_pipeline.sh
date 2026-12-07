@@ -132,7 +132,7 @@ check_cibersortx() {
         echo "  │  RUN 1: LM22 Proportions (Used for bMIND/TCA Imputation)       │"
         echo "  │  - Mixture file: results/tables/MPN_bulk_linear_CIBERSORTx_input.txt"
         echo "  │  - Signature matrix file: LM22 (built-in 22 immune cell types) │"
-        echo "  │  - Batch correction: Enable S-Mode                             │"
+        echo "  │  - Batch correction: Enable B-Mode                             │"
         echo "  │  - Quantile normalization: Disable (data is pre-RMA'd)         │"
         echo "  │  - Save results to: results/tables/CIBERSORTx_results/LM22_ref.csv"
         echo "  │                                                                │"
@@ -171,8 +171,9 @@ run_deconv() {
     echo "      Requires MIND package (devtools::install_github('randel/MIND'))"
     run_r src/run_bmind_subset.R "run_bmind_subset"
 
-    echo "[4/5] TCA (Tensor Composition Analysis) CTS imputation..."
+    echo "[4/5] TCA (Tensor Composition Analysis) CTS imputation & multi-compartment scoring..."
     run_r src/run_tca.R "run_tca"
+    run_r src/run_tca_dual_compartment.R "run_tca_dual_compartment"
 
     echo "[5/5] GEDIT cell-type proportion estimation (Python, optional)..."
     if [ -f "src/tools/GEDIT/GEDITv3.0/GEDIT3.py" ]; then

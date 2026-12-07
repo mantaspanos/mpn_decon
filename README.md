@@ -159,7 +159,7 @@ CIBERSORTx is a licensed web service and cannot be automated locally. Two separa
 **Run 1: LM22 Proportions (Required for bMIND/TCA Imputation)**
 - **Mixture file:** `results/tables/MPN_bulk_linear_CIBERSORTx_input.txt`
 - **Signature matrix file:** `LM22 (22 immune cell types)` (Built-in option)
-- **Batch correction:** Enable S-Mode
+- **Batch correction:** Enable B-Mode
 - **Quantile normalization:** Disable (data is already RMA-normalised)
 - Download results and save as: `results/tables/CIBERSORTx_results/LM22_ref.csv`
 

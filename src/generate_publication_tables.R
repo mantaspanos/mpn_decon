@@ -123,11 +123,12 @@ if (file.exists(effect_file)) {
         Pathway == "HALLMARK_GLYCOLYSIS" ~ "Glycolysis",
         Pathway == "HALLMARK_IL2_STAT5_SIGNALING" ~ "IL-2 / STAT5 Signaling",
         Pathway == "CYT_SCORE" ~ "Cytolytic Activity (CYT)",
+        Pathway == "YAO_21_ISG_PANEL" ~ "ISG Response (Yao et al. 2009)",
         TRUE ~ Pathway
       ),
       Mean_Diff = sprintf("%.4f", Mean_Diff),
       CI_95 = sprintf("[%s, %s]", sprintf("%.4f", CI_95_Lower), sprintf("%.4f", CI_95_Upper)),
-      Wilcoxon_P = sprintf("%.3f", Wilcoxon_P)
+      Wilcoxon_P = ifelse(Wilcoxon_P < 0.001, sprintf("%.1e", Wilcoxon_P), sprintf("%.3f", Wilcoxon_P))
     ) %>%
     select(Pathway, N_Pairs, Mean_Diff, CI_95, Wilcoxon_P)
   
