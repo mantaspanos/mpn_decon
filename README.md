@@ -171,7 +171,7 @@ CIBERSORTx is a licensed web service and cannot be automated locally. Two separa
 - Download results and save as: `results/tables/CIBERSORTx_results/custom_scRNAseq_ref.csv`
 
 > **Note on dual CIBERSORTx runs:**  
-> - **Run 1 (LM22):** Generates 22-lineage cell fraction estimates used as input priors for bMIND and TCA high-resolution imputation (`src/run_bmind.R` and `src/run_tca.R`).  
+> - **Run 1 (LM22):** Generates 22-lineage cell fraction estimates used as input priors for bMIND and TCA high-resolution imputation (`src/run_bmind_subset.R` and `src/run_tca.R`).  
 > - **Run 2 (Custom scRNA):** Generates cell fractions based on your single-cell reference matrix, used to validate lineage proportion concordance between standard LM22 and single-cell signatures (`src/compare_cibersortx_results.R`).
 
 Then continue with Phase 4.

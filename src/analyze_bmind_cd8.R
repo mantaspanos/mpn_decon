@@ -247,7 +247,22 @@ if (length(exh_feat) == 1 && length(meta_feats) > 0) {
             file.path(tables_dir, "pooled_exhaustion_correlations.csv"),
             row.names = FALSE)
   cat("\n=== CANONICAL POOLED CORRELATIONS (MPN-only, bMIND) ===\n")
+  pooled_df$FDR <- p.adjust(pooled_df$p_value, method = "BH")
+  write.csv(pooled_df,
+            file.path(tables_dir, "pooled_exhaustion_correlations.csv"),
+            row.names = FALSE)
   print(pooled_df)
+
+  # Multivariable regression check adjusting simultaneously for Subtype and Batch
+  et_df$Batch <- ifelse(grepl("_a_", et_df$Sample), "GSE26049_dt1", "GSE61629_GSE57793_dt2")
+  mv_ols  <- lm(OXIDATIVE_PHOSPHORYLATION ~ MPN_Robust_Exhaustion + Condition + Batch, data = et_df)
+  mv_rank <- lm(rank(OXIDATIVE_PHOSPHORYLATION) ~ rank(MPN_Robust_Exhaustion) + Condition + Batch, data = et_df)
+  mv_df <- as.data.frame(summary(mv_ols)$coefficients)
+  mv_df$Term <- rownames(mv_df)
+  mv_df$Rank_Model_p <- summary(mv_rank)$coefficients[, 4]
+  write.csv(mv_df, file.path(tables_dir, "multivariable_exhaustion_oxphos.csv"), row.names = FALSE)
+  cat("\n=== MULTIVARIABLE MODEL (OxPhos ~ Exhaustion + Subtype + Batch) ===\n")
+  print(mv_df[, c("Term", "Estimate", "Pr(>|t|)", "Rank_Model_p")], row.names = FALSE)
 }
 
 cat("\n=== ALL DONE ===\n")

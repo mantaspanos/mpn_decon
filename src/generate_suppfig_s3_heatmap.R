@@ -47,7 +47,8 @@ cat("Generating heatmap with hierarchical clustering...\n")
 
 out_dir <- "results/figures/manuscript"
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
-out_pdf <- file.path(out_dir, "SuppFig_S3_Pathway_Heatmap.pdf")
+out_pdf <- file.path(out_dir, "SuppFig_S1_Pathway_Heatmap.pdf")
+out_png <- file.path(out_dir, "SuppFig_S1_Pathway_Heatmap.png")
 
 pheatmap(
   mat,
@@ -68,5 +69,23 @@ pheatmap(
   height             = 6
 )
 
-cat(sprintf("Heatmap saved to: %s\n", out_pdf))
+png(out_png, width = 14, height = 6, units = "in", res = 300, bg = "white")
+pheatmap(
+  mat,
+  annotation_col     = col_ann,
+  annotation_colors  = ann_colors,
+  color              = heat_colors,
+  scale              = "row",
+  clustering_method  = "ward.D2",
+  cluster_rows       = TRUE,
+  cluster_cols       = TRUE,
+  show_colnames      = FALSE,
+  fontsize_row       = 14,
+  fontsize           = 12,
+  border_color       = NA,
+  main               = "CD8+ T-cell Pathway Scores Across MPN Patients (bMIND)"
+)
+dev.off()
+
+cat(sprintf("Heatmap saved to:\n  - %s\n  - %s\n", out_pdf, out_png))
 cat("=== DONE ===\n")

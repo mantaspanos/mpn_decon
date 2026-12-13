@@ -154,8 +154,8 @@ final_plot <- (p1 | p2) / (p3 | p4) +
 
 out_dir <- "results/figures/manuscript"
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
-out_pdf <- file.path(out_dir, "SuppFig_S4_Parainflammation_vs_CD8OxPhos.pdf")
-out_png <- file.path(out_dir, "SuppFig_S4_Parainflammation_vs_CD8OxPhos.png")
+out_pdf <- file.path(out_dir, "SuppFig_S3_Parainflammation_vs_CD8OxPhos.pdf")
+out_png <- file.path(out_dir, "SuppFig_S3_Parainflammation_vs_CD8OxPhos.png")
 
 ggsave(out_pdf, final_plot, width = 12, height = 10, dpi = 300)
 ggsave(out_png, final_plot, width = 12, height = 10, dpi = 300, bg = "white")
