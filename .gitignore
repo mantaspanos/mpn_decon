@@ -65,8 +65,43 @@ data/01_processed/*
 data/02_annotations/*
 !data/02_annotations/.gitkeep
 
-# Exclude results, logs, and temporary gene-set text files (track pipeline .gmt sets)
-results/
+# Exclude large/intermediate results and logs, while tracking final manuscript figures & summary tables
+results/*
+!results/figures/
+results/figures/*
+!results/figures/.gitkeep
+!results/figures/manuscript/
+!results/figures/manuscript/*
+!results/tables/
+results/tables/*
+!results/tables/.gitkeep
+!results/tables/MPN_bulk_sample_metadata.txt
+!results/tables/CIBERSORTx_results/
+results/tables/CIBERSORTx_results/*
+!results/tables/CIBERSORTx_results/LM22_ref.csv
+!results/tables/CIBERSORTx_IFNA_paired_bulk_expression_linear.csv
+!results/tables/IFNA_patient_mapping.csv
+!results/tables/IFNA_paired_stats.csv
+!results/tables/IFNA_CD8_paired_effect_sizes.csv
+!results/tables/IFNA_plot_data.csv
+!results/tables/ifna_tca_vs_bmind_raw_scores.csv
+!results/tables/publication/
+!results/tables/publication/*
+!results/tables/gold_standard_validation/
+!results/tables/gold_standard_validation/*
+!results/tables/bmind_cd8_analysis/
+results/tables/bmind_cd8_analysis/*
+!results/tables/bmind_cd8_analysis/cd8_pathway_scores.csv
+!results/tables/bmind_cd8_analysis/pooled_exhaustion_correlations.csv
+!results/tables/bmind_cd8_analysis/correlation_within_subtypes_*.csv
+!results/tables/bmind_cd8_analysis/kw_mpn_only.csv
+!results/tables/bmind_cd8_analysis/pairwise_posthoc_*.csv
+!results/tables/bmind_cd8_analysis/batch_stratified_correlation_bmind.csv
+!results/tables/bmind_cd8_analysis/multivariable_exhaustion_oxphos.csv
+!results/tables/bmind_cd8_analysis/parainflammation_bmind_stats.csv
+!results/tables/bmind_cd4_specificity/
+!results/tables/bmind_cd4_specificity/*/
+!results/tables/bmind_cd4_specificity/*/correlation_OXIDATIVE_PHOSPHORYLATION.csv
 logs/
 TCA.log
 data/03_genesets/*

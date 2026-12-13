@@ -1,0 +1,7 @@
+"Pathway","N_Pairs","Mean_Diff","CI_95","Wilcoxon_P"
+"Cytolytic Activity (CYT)",33,"-0.0311","[-0.2134, 0.1512]","0.791"
+"IL-2 / STAT5 Signaling",33,"0.0011","[-0.0013, 0.0035]","0.451"
+"Oxidative Phosphorylation",33,"0.0004","[-0.0032, 0.0040]","0.732"
+"Glycolysis",33,"0.0000","[-0.0013, 0.0014]","0.822"
+"CD8+ Exhaustion Score",33,"-0.0002","[-0.0033, 0.0028]","0.563"
+"ISG Response (Yao et al. 2009)",33,"0.1440","[0.0682, 0.2198]","1.9e-05"

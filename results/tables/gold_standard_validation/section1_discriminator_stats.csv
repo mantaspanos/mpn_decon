@@ -1,0 +1,7 @@
+"Metric","Value","p_value"
+"N_discriminator_genes",977,NA
+"Spearman_r_TCA_vs_CD8",0.4282,7.78776567743051e-45
+"Spearman_r_TCA_vs_Mono",0.1215,0.000140385244586318
+"Delta_R_CD8_minus_Mono",0.3067,0.000999000999000999
+"PermNull_Delta_R_CI_Lower",-0.0703,NA
+"PermNull_Delta_R_CI_Upper",0.0718,NA

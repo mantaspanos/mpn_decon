@@ -59,8 +59,8 @@ mpn_decon/
 │   ├── 02_annotations/       # Reference genomes, cell-type marker lists (git-ignored)
 │   └── 03_genesets/          # Curated GMT gene set files — HALLMARK, MSigDB, Yao 21-ISG (tracked)
 ├── results/
-│   ├── figures/manuscript/   # Publication-ready PDF and PNG figures (git-ignored)
-│   └── tables/               # CSV/TSV result tables (git-ignored)
+│   ├── figures/manuscript/   # Final manuscript PDF & PNG figures (Figs 1–4, Supp Figs S1–S3)
+│   └── tables/               # Final manuscript summary CSVs (large matrices/.rds git-ignored)
 ├── config/
 │   └── environment.yml       # Conda environment (R / Bioconductor dependencies)
 ├── docs/

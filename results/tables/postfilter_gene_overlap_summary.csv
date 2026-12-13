@@ -1,8 +1,0 @@
-"metric","value"
-"backbone_genes",36601
-"neutrophil_genes",19517
-"shared_genes",19153
-"only_in_backbone",17448
-"only_in_neutrophil",364
-"pct_shared_of_backbone",52.33
-"pct_shared_of_neutrophil",98.13
