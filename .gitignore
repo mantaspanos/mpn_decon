@@ -43,7 +43,6 @@
 Thumbs.db
 .vscode/
 .idea/
-.agents/
 
 # --- Python & R environment Ignores ---
 __pycache__/

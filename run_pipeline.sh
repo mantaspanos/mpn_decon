@@ -16,9 +16,8 @@
 #   instructions.  Resume with:  bash run_pipeline.sh deconv
 #
 # Prerequisites:
-#   - R >= 4.3 with all packages in config/environment.yml installed
+#   - R >= 4.4 with all packages in config/environment.yml installed
 #   - conda activate mpn_decon   (or equivalent R library path)
-#   - Python 3 for GEDIT (Phase 4, optional)
 #   - Internet access for GEO downloads (Phases 1 and 2)
 # =============================================================================
 
@@ -59,8 +58,9 @@ run_sc() {
     echo "[2/9] QC GSE244589..."
     run_r src/qc_gse244589.R "qc_gse244589"
 
-    echo "[3/9] Filter GSE244589..."
+    echo "[3/10] Filter GSE244589 & post-filter audit..."
     run_r src/filter_gse244589.R "filter_gse244589"
+    run_r src/postfilter_check.R "postfilter_check"
 
     echo "[4/9] Annotate GSE244589 cell types (Seurat + SingleR)..."
     run_r src/annotate_gse244589.R "annotate_gse244589"
@@ -161,29 +161,19 @@ check_cibersortx() {
 run_deconv() {
     log_phase "Phase 4: Cell-Type Imputation & Pathway Scoring"
 
-    echo "[1/5] Fetch exhaustion gene signatures from MSigDB..."
+    echo "[1/4] Fetch exhaustion gene signatures from MSigDB..."
     run_r src/derive_exhaustion_signature.R "derive_exhaustion_signature"
 
-    echo "[2/5] Bulk enrichment scoring (GSVA, ssGSEA, singscore)..."
+    echo "[2/4] Bulk enrichment scoring (GSVA, ssGSEA, singscore)..."
     run_r src/run_enrichment_scoring.R "run_enrichment_scoring"
 
-    echo "[3/5] bMIND Bayesian cell-type-specific expression imputation (target signatures)..."
+    echo "[3/4] bMIND Bayesian cell-type-specific expression imputation (target signatures)..."
     echo "      Requires MIND package (devtools::install_github('randel/MIND'))"
     run_r src/run_bmind_subset.R "run_bmind_subset"
 
-    echo "[4/5] TCA (Tensor Composition Analysis) CTS imputation & multi-compartment scoring..."
+    echo "[4/4] TCA (Tensor Composition Analysis) CTS imputation & multi-compartment scoring..."
     run_r src/run_tca.R "run_tca"
     run_r src/run_tca_dual_compartment.R "run_tca_dual_compartment"
-
-    echo "[5/5] GEDIT cell-type proportion estimation (Python, optional)..."
-    if [ -f "src/tools/GEDIT/GEDITv3.0/GEDIT3.py" ]; then
-        bash src/run_gedit.sh 2>&1 | tee -a "$LOG_DIR/run_gedit.log"
-        echo "  ✓ GEDIT complete."
-    else
-        echo "  SKIP — GEDIT not found. To run:"
-        echo "    git clone https://github.com/BNadel/GEDIT.git src/tools/GEDIT"
-        echo "    bash src/run_gedit.sh"
-    fi
 
     echo ""
     echo "✓ Phase 4 complete."
@@ -224,9 +214,18 @@ run_stats() {
     echo "[8/9] IFN-alpha2 paired effect sizes & 95% CIs (GSE57793)..."
     run_r src/calculate_ifna_effect_sizes.R "calculate_ifna_effect_sizes"
 
-    echo "[9/9] ISG robustness & outlier sensitivity checks..."
+    echo "[9/12] ISG robustness & outlier sensitivity checks..."
     run_r src/check_isg_outlier_robustness.R "check_isg_outlier_robustness"
     run_r src/check_bulk_isg.R "check_bulk_isg"
+
+    echo "[10/12] CIBERSORTx LM22 vs custom scRNA-seq reference concordance..."
+    run_r src/compare_cibersortx_results.R "compare_cibersortx_results"
+
+    echo "[11/12] High vs Low CD8+ exhaustion differential expression..."
+    run_r src/high_vs_low_exhaustion_DE.R "high_vs_low_exhaustion_DE"
+
+    echo "[12/12] Cross-algorithm TCA vs bMIND concordance on paired IFN-alpha2 cohort..."
+    run_r src/compare_tca_bmind_ifna.R "compare_tca_bmind_ifna"
 
     echo ""
     echo "✓ Phase 5 complete."

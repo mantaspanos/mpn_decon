@@ -72,6 +72,7 @@ cat(sprintf("Subsetting matrix to %d signature genes for fast execution.\n", nro
 
 
 cat("=== Step 3: Running bMIND on IFNA CD8s ===\n")
+set.seed(42)
 # Run fast bMIND on subset
 bmind_res <- bMIND(
   bulk = bulk_mat_sub,
@@ -84,6 +85,7 @@ bmind_cd8 <- bmind_res$A[, "T.cells.CD8", ]
 
 
 cat("=== Step 4: Running TCA on IFNA CD8s ===\n")
+set.seed(42)
 tca.mdl <- tca(X = bulk_mat_sub, W = frac_mat, parallel = TRUE, max_iter = 3)
 tensors <- tensor(X = bulk_mat_sub, tca.mdl = tca.mdl)
 names(tensors) <- colnames(frac_mat)
@@ -157,3 +159,8 @@ ggsave(file.path(out_dir, "Cross_Algorithm_Concordance.pdf"), final_plot, width=
 
 cat("\n=== DONE ===\n")
 cat("Concordance plot saved to: results/figures/ifna_recovery/Cross_Algorithm_Concordance.pdf\n")
+
+dir.create("logs", recursive = TRUE, showWarnings = FALSE)
+sink("logs/compare_tca_bmind_ifna_sessionInfo.txt")
+print(sessionInfo())
+sink()

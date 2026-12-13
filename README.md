@@ -114,7 +114,7 @@ Builds the CIBERSORTx signature matrix from two public scRNA-seq datasets.
 |------|--------|-------------|
 | 1 | `src/download_gse244589.R` | Download MPN scRNA backbone (He et al. 2024) |
 | 2 | `src/qc_gse244589.R` | Per-cell QC (nFeature, MT%, log10GenesPerUMI) |
-| 3 | `src/filter_gse244589.R` | Apply QC filters matching He et al. thresholds |
+| 3 | `src/filter_gse244589.R` & `src/postfilter_check.R` | Apply QC filters matching He et al. thresholds & post-filter audit |
 | 4 | `src/annotate_gse244589.R` | Seurat clustering + SingleR cell-type labelling |
 | 5 | `src/download_gse188288.R` | Download neutrophil scRNA reference |
 | 6 | `src/qc_gse188288.R` | Neutrophil QC |
@@ -187,15 +187,13 @@ Runs bMIND, TCA, and bulk GSVA on the RMA matrix using CIBERSORTx cell fractions
 | 1 | `src/derive_exhaustion_signature.R` | Fetch Wherry CD8 exhaustion + Yao ISG signatures from MSigDB |
 | 2 | `src/run_enrichment_scoring.R` | GSVA, ssGSEA, singscore on bulk matrix |
 | 3 | `src/run_bmind_subset.R` | bMIND Bayesian CTS expression imputation on target signature genes (`set.seed(42)`) |
-| 4 | `src/run_tca.R` | TCA (Tensor Composition Analysis) CTS imputation (`set.seed(42)`) |
-| 5 | `src/run_gedit.sh` | GEDIT proportion estimation (Python, optional validation) |
+| 4 | `src/run_tca.R` & `src/run_tca_dual_compartment.R` | TCA (Tensor Composition Analysis) CTS imputation (`set.seed(42)`) & multi-compartment scoring |
 
 ```bash
 bash run_pipeline.sh deconv
 ```
 
-> **bMIND install:** `devtools::install_github('randel/MIND')`  
-> **GEDIT install:** `git clone https://github.com/BNadel/GEDIT.git src/tools/GEDIT`
+> **bMIND install:** `devtools::install_github('randel/MIND')`
 
 ---
 
@@ -213,6 +211,9 @@ bash run_pipeline.sh deconv
 | 8 | `src/calculate_ifna_effect_sizes.R` | Paired mean differences and 95% CIs (`GSE57793`) |
 | 9 | `src/check_isg_outlier_robustness.R` | ISG result robustness to outlier removal (`YAO_21_ISG_PANEL`) |
 | 10 | `src/check_bulk_isg.R` | ISG signal confirmation in raw bulk data |
+| 11 | `src/compare_cibersortx_results.R` | LM22 vs custom scRNA-seq reference concordance |
+| 12 | `src/high_vs_low_exhaustion_DE.R` | High vs Low CD8+ exhaustion differential expression |
+| 13 | `src/compare_tca_bmind_ifna.R` | Cross-algorithm TCA vs bMIND concordance on paired IFN-α2 cohort |
 
 ```bash
 bash run_pipeline.sh stats
@@ -277,7 +278,5 @@ conda env create -f config/environment.yml
 conda activate mpn_decon
 ```
 
-Key R packages: `Seurat`, `SingleR`, `affy`, `hgu133plus2.db`, `MIND` (bMIND),
-`TCA`, `GSVA`, `singscore`, `GEOquery`, `limma`, `dplyr`, `ggplot2`, `gt`.
-
-Key Python packages (GEDIT only): `numpy`, `pandas`, `scipy`.
+Key R packages (`R 4.4.1`): `Seurat`, `SingleR`, `affy`, `hgu133plus2.db`, `MIND` (`0.3.3`),
+`TCA` (`1.2.1`), `GSVA` (`2.0.0`), `singscore`, `limma`, `msigdbr`, `dplyr`, `ggplot2`, `gt`.
