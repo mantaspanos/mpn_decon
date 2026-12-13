@@ -3,7 +3,7 @@
 This repository contains the full bioinformatics analysis pipeline for the
 manuscript: **"CD8 T-cell exhaustion in Myeloproliferative Neoplasms: a
 cell-type-resolved whole-blood transcriptomic analysis"**
-(Mantas P., Hasselbalch H.C., et al., in preparation 2026).
+(Mantas P., Shorter J., in preparation 2026).
 
 All analyses are reproducible from publicly available raw data using the
 scripts in `src/` executed in the order documented below.
