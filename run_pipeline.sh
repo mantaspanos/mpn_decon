@@ -82,7 +82,7 @@ run_sc() {
 
     echo ""
     echo "✓ Phase 1 complete."
-    echo "  Output: data/01_processed/CIBERSORTx_scRNA_reference.txt"
+    echo "  Output: results/tables/CIBERSORTx_scRNA_reference.txt"
 }
 
 
@@ -119,29 +119,37 @@ check_cibersortx() {
 
     RESULTS_FILE_1="results/tables/CIBERSORTx_results/LM22_ref.csv"
     RESULTS_FILE_2="results/tables/CIBERSORTx_results/custom_scRNAseq_ref.csv"
+    RESULTS_FILE_3="results/tables/CIBERSORTx_IFNA_paired_bulk_expression_linear.csv"
 
-    if [ -f "$RESULTS_FILE_1" ] && [ -f "$RESULTS_FILE_2" ]; then
-        echo "✓ CIBERSORTx results files detected (LM22 & custom) — proceeding."
+    if [ -f "$RESULTS_FILE_1" ] && [ -f "$RESULTS_FILE_2" ] && [ -f "$RESULTS_FILE_3" ]; then
+        echo "✓ CIBERSORTx results files detected (baseline LM22, custom scRNA, & paired IFN-a2) — proceeding."
     else
         echo ""
         echo "  ┌────────────────────────────────────────────────────────────────┐"
-        echo "  │  ACTION REQUIRED — CIBERSORTx web upload (TWO RUNS)           │"
+        echo "  │  ACTION REQUIRED — CIBERSORTx web upload (THREE RUNS)          │"
         echo "  │                                                                │"
         echo "  │  Go to:  https://cibersortx.stanford.edu / Impute Cell Fractions"
         echo "  │                                                                │"
-        echo "  │  RUN 1: LM22 Proportions (Used for bMIND/TCA Imputation)       │"
+        echo "  │  RUN 1: Baseline LM22 Proportions (bMIND/TCA Imputation)       │"
         echo "  │  - Mixture file: results/tables/MPN_bulk_linear_CIBERSORTx_input.txt"
         echo "  │  - Signature matrix file: LM22 (built-in 22 immune cell types) │"
         echo "  │  - Batch correction: Enable B-Mode                             │"
         echo "  │  - Quantile normalization: Disable (data is pre-RMA'd)         │"
         echo "  │  - Save results to: results/tables/CIBERSORTx_results/LM22_ref.csv"
         echo "  │                                                                │"
-        echo "  │  RUN 2: Custom scRNA-seq reference (Used for Validation)       │"
+        echo "  │  RUN 2: Custom scRNA-seq reference (Concordance Validation)    │"
         echo "  │  - Mixture file: results/tables/MPN_bulk_linear_CIBERSORTx_input.txt"
-        echo "  │  - Signature matrix file: data/01_processed/CIBERSORTx_scRNA_reference.txt"
-        echo "  │  - Batch correction: Enable S-Mode                             │"
+        echo "  │  - Signature matrix: built from results/tables/CIBERSORTx_scRNA_reference.txt"
+        echo "  │  - Batch correction: Enable B-Mode                             │"
         echo "  │  - Quantile normalization: Disable                             │"
         echo "  │  - Save results to: results/tables/CIBERSORTx_results/custom_scRNAseq_ref.csv"
+        echo "  │                                                                │"
+        echo "  │  RUN 3: Paired IFN-a2 (GSE57793) LM22 Proportions              │"
+        echo "  │  - Mixture file: results/tables/IFNA_paired_bulk_expression_linear.txt"
+        echo "  │  - Signature matrix file: LM22 (built-in 22 immune cell types) │"
+        echo "  │  - Batch correction: Enable B-Mode                             │"
+        echo "  │  - Quantile normalization: Disable                             │"
+        echo "  │  - Save results to: results/tables/CIBERSORTx_IFNA_paired_bulk_expression_linear.csv"
         echo "  │                                                                │"
         echo "  │  Then resume with:  bash run_pipeline.sh deconv               │"
         echo "  └────────────────────────────────────────────────────────────────┘"

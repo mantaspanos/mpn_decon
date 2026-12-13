@@ -22,13 +22,13 @@ scripts in `src/` executed in the order documented below.
 git clone git@github.com:mantaspanos/mpn_decon.git
 cd mpn_decon
 
-# 2. Set up the R environment (R >= 4.3 required)
+# 2. Set up the R environment (R 4.4.1)
 conda env create -f config/environment.yml
 conda activate mpn_decon
 
 # 3. Run Phase 1 + 2 (downloads data and builds reference)
 bash run_pipeline.sh sc      # ~2 h — single-cell reference
-bash run_pipeline.sh bulk    # ~1.5 h — bulk download + RMA
+bash run_pipeline.sh bulk    # ~5 min — public GEO download + RMA
 
 # 4. Manually upload to CIBERSORTx (see Phase 3 below)
 
@@ -52,17 +52,17 @@ Logs for each script are written to `logs/`.
 
 ```text
 mpn_decon/
-├── src/                      # All R and shell analysis scripts (execution order below)
+├── src/                      # All R analysis scripts (execution order below)
 ├── data/
 │   ├── 00_raw/               # Raw CEL files and scRNA-seq downloads (git-ignored)
-│   ├── 01_processed/         # Filtered Seurat objects, signature matrices (git-ignored)
+│   ├── 01_processed/         # Filtered Seurat objects (git-ignored)
 │   ├── 02_annotations/       # Reference genomes, cell-type marker lists (git-ignored)
-│   └── 03_genesets/          # GMT gene set files — HALLMARK, MSigDB, custom (git-ignored)
+│   └── 03_genesets/          # Curated GMT gene set files — HALLMARK, MSigDB, Yao 21-ISG (tracked)
 ├── results/
 │   ├── figures/manuscript/   # Publication-ready PDF and PNG figures (git-ignored)
 │   └── tables/               # CSV/TSV result tables (git-ignored)
 ├── config/
-│   └── environment.yml       # Conda environment (R + Python dependencies)
+│   └── environment.yml       # Conda environment (R / Bioconductor dependencies)
 ├── docs/
 │   ├── QC_notes_GSE188288.md
 │   ├── QC_notes_GSE244589.md
@@ -150,28 +150,35 @@ Outputs:
 
 ### Phase 3 — CIBERSORTx (⚠️ Manual Web Step)
 
-CIBERSORTx is a licensed web service and cannot be automated locally. Two separate deconvolution runs are required for this pipeline.
+CIBERSORTx is a licensed web service and cannot be automated locally. Three deconvolution runs are used across the baseline and paired IFN-α2 cohorts.
 
 1. Go to **https://cibersortx.stanford.edu**
-2. Select **"Impute Cell Fractions"**
+2. Select **"2. Impute Cell Fractions" → "Custom"**
 
-**Run 1: LM22 Proportions (Required for bMIND/TCA Imputation)**
-- **Mixture file:** `results/tables/MPN_bulk_linear_CIBERSORTx_input.txt`
+**Run 1: Baseline LM22 Proportions (Required for bMIND/TCA Imputation)**
+- **Mixture file:** `results/tables/MPN_bulk_linear_CIBERSORTx_input.txt` (`115` baseline arrays)
 - **Signature matrix file:** `LM22 (22 immune cell types)` (Built-in option)
 - **Batch correction:** Enable B-Mode
 - **Quantile normalization:** Disable (data is already RMA-normalised)
 - Download results and save as: `results/tables/CIBERSORTx_results/LM22_ref.csv`
 
-**Run 2: Custom scRNA-seq reference (Required for Concordance Validation)**
-- **Mixture file:** `results/tables/MPN_bulk_linear_CIBERSORTx_input.txt`
-- **Signature matrix file:** `data/01_processed/CIBERSORTx_scRNA_reference.txt`
-- **Batch correction:** Enable S-Mode
+**Run 2: Baseline Custom scRNA-seq Reference (Required for Concordance Validation)**
+- **Mixture file:** `results/tables/MPN_bulk_linear_CIBERSORTx_input.txt` (`115` baseline arrays)
+- **Signature matrix file:** built via Module 1 from `results/tables/CIBERSORTx_scRNA_reference.txt`
+- **Batch correction:** Enable B-Mode *(web S-Mode exceeds the 50M data-point web cap on the 3,000-cell reference matrix)*
 - **Quantile normalization:** Disable
 - Download results and save as: `results/tables/CIBERSORTx_results/custom_scRNAseq_ref.csv`
 
-> **Note on dual CIBERSORTx runs:**  
-> - **Run 1 (LM22):** Generates 22-lineage cell fraction estimates used as input priors for bMIND and TCA high-resolution imputation (`src/run_bmind_subset.R` and `src/run_tca.R`).  
-> - **Run 2 (Custom scRNA):** Generates cell fractions based on your single-cell reference matrix, used to validate lineage proportion concordance between standard LM22 and single-cell signatures (`src/compare_cibersortx_results.R`).
+**Run 3: Paired IFN-α2 (`GSE57793`) LM22 Proportions (Required for Phase 5 Longitudinal Analysis)**
+- **Mixture file:** `results/tables/IFNA_paired_bulk_expression_linear.txt` (`66` paired arrays / `33` pairs)
+- **Signature matrix file:** `LM22 (22 immune cell types)` (Built-in option)
+- **Batch correction:** Enable B-Mode
+- **Quantile normalization:** Disable
+- Download results and save as: `results/tables/CIBERSORTx_IFNA_paired_bulk_expression_linear.csv`
+
+> **Note on CIBERSORTx runs:**  
+> - **Run 1 & Run 3 (LM22):** Generate 22-lineage cell fraction estimates used as input priors for baseline `bMIND`/`TCA` (`src/run_bmind_subset.R`, `src/run_tca.R`) and longitudinal `TCA`/`bMIND` (`src/run_ifna_recovery_analysis.R`, `src/compare_tca_bmind_ifna.R`).  
+> - **Run 2 (Custom scRNA):** Validates lineage proportion concordance between standard LM22 and single-cell signatures (`src/compare_cibersortx_results.R`).
 
 Then continue with Phase 4.
 
@@ -183,7 +190,7 @@ Runs bMIND, TCA, and bulk GSVA on the RMA matrix using CIBERSORTx cell fractions
 
 | Step | Script | Description |
 |------|--------|-------------|
-| 1 | `src/derive_exhaustion_signature.R` | Fetch Wherry CD8 exhaustion + Yao ISG signatures from MSigDB |
+| 1 | `src/derive_exhaustion_signature.R` | Fetch Wherry murine-to-human CD8 exhaustion signatures (`GSE9650`, `GSE41867`) from MSigDB (`msigdbr`) |
 | 2 | `src/run_enrichment_scoring.R` | GSVA, ssGSEA, singscore on bulk matrix |
 | 3 | `src/run_bmind_subset.R` | bMIND Bayesian CTS expression imputation on target signature genes (`set.seed(42)`) |
 | 4 | `src/run_tca.R` & `src/run_tca_dual_compartment.R` | TCA (Tensor Composition Analysis) CTS imputation (`set.seed(42)`) & multi-compartment scoring |
@@ -228,11 +235,11 @@ bash run_pipeline.sh stats
 | 2 | `src/generate_fig2_core_finding.R` | Fig 2: CD8 exhaustion in MPN |
 | 3 | `src/generate_fig3_subtypes.R` | Fig 3: ET / PV / PMF stratification |
 | 4 | `src/generate_fig4_ifna_recovery.R` | Fig 4: IFN-alpha2 treatment recovery |
-| 5 | `src/generate_suppfig_s2_cd4.R` | Supp Fig S2: CD4 control |
-| 6 | `src/generate_suppfig_s3_heatmap.R` | Supp Fig S3: Master heatmap |
-| 7 | `src/generate_suppfig_s4_parainflammation.R` | Supp Fig S4: Parainflammation |
+| 5 | `src/generate_suppfig_s3_heatmap.R` | Supp Fig S1: Patient × CD8+ pathway heatmap (`SuppFig_S1_Pathway_Heatmap.*`) |
+| 6 | `src/generate_suppfig_s2_cd4.R` | Supp Fig S2: CD4+ T-cell subsets control (`SuppFig_S2_CD4_Specificity.*`) |
+| 7 | `src/generate_suppfig_s4_parainflammation.R` | Supp Fig S3: Parainflammation & ROS vs CD8+ OxPhos (`SuppFig_S3_Parainflammation_vs_CD8OxPhos.*`) |
 | 8 | `src/generate_master_heatmap.R` | Extended heatmap (all compartments) |
-| 9 | `src/generate_publication_tables.R` | Supplementary data tables |
+| 9 | `src/generate_publication_tables.R` | Table 1 (Cohort Demographics) & Supp Table S1 (IFN-α2 Effect Sizes) |
 
 ```bash
 bash run_pipeline.sh figures
@@ -248,9 +255,10 @@ All tables → `results/tables/`
 ### Why no ComBat batch correction?
 ComBat shifts gene expression means and variances across batches, destroying
 the linear ratios between genes that CIBERSORTx relies on to solve its
-deconvolution equations. CIBERSORTx's internal S-Mode batch correction handles
-the residual technical batch effect between the microarray mixture and the
-scRNA-seq reference.
+deconvolution equations. Joint RMA normalisation across all arrays on the
+shared `GPL570` platform together with CIBERSORTx's internal B-Mode batch
+correction handles cross-platform differences against the LM22 reference,
+and key correlations are verified independently within each public cohort.
 
 ### Why impute the CD8 parent compartment, not CD8_Exhausted directly?
 CD8-exhausted T-cells are too rare a subpopulation (~1–2% of whole blood) for
@@ -265,8 +273,7 @@ the CD8+ T-cell compartment, independent of circulating cell counts.
 In whole blood, granulocytes dominate (50–70% of leukocytes). Lymphocyte
 subsets naturally sit at 0.5–3% of total blood RNA. Dropping CD8/CD4 columns
 would force the deconvolution model to attribute CD8 transcripts
-( cytotoxins) to other cell types, confounding all other estimates.
-See `README` methodological note on the 1% filter.
+(cytotoxins) to other cell types, confounding all other estimates.
 
 ---
 
@@ -275,6 +282,11 @@ See `README` methodological note on the 1% filter.
 ```bash
 conda env create -f config/environment.yml
 conda activate mpn_decon
+
+# Install additional Bioconductor, CRAN, and GitHub packages used in the pipeline:
+Rscript -e 'BiocManager::install(c("hgu133plus2.db", "hgu133plus2cdf", "AnnotationDbi", "SingleR", "celldex"))'
+Rscript -e 'install.packages(c("TCA", "gt", "ggrepel"))'
+Rscript -e 'devtools::install_github("randel/MIND")'
 ```
 
 Key R packages (`R 4.4.1`): `Seurat`, `SingleR`, `affy`, `hgu133plus2.db`, `MIND` (`0.3.3`),

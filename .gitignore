@@ -65,9 +65,16 @@ data/01_processed/*
 data/02_annotations/*
 !data/02_annotations/.gitkeep
 
-# Exclude results, logs, and large gene sets
+# Exclude results, logs, and temporary gene-set text files (track pipeline .gmt sets)
 results/
 logs/
 TCA.log
-data/03_genesets/*.txt
-data/03_genesets/*.gmt
+data/03_genesets/*
+!data/03_genesets/.gitkeep
+!data/03_genesets/BIOCARTA_TH1TH2_PATHWAY.gmt
+!data/03_genesets/CD8_Tcell_exhaustion_sign.gmt
+!data/03_genesets/MPN_Robust_Exhaustion.gmt
+!data/03_genesets/Parainflammation.gmt
+!data/03_genesets/YAO_21_ISG_PANEL.gmt
+!data/03_genesets/genesets.gmt
+!data/03_genesets/h.all.v6.2.symbols.gmt
