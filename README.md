@@ -266,7 +266,7 @@ the CD8+ T-cell compartment, independent of circulating cell counts.
 In whole blood, granulocytes dominate (50–70% of leukocytes). Lymphocyte
 subsets naturally sit at 0.5–3% of total blood RNA. Dropping CD8/CD4 columns
 would force the deconvolution model to attribute CD8 transcripts
-(CD8A, CD8B, cytotoxins) to other cell types, confounding all other estimates.
+( cytotoxins) to other cell types, confounding all other estimates.
 See `README` methodological note on the 1% filter.
 
 ---
