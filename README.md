@@ -1,8 +1,7 @@
 # MPN Deconvolution Analysis (`mpn_decon`)
 
 This repository contains the full bioinformatics analysis pipeline for the
-manuscript: **"CD8 T-cell exhaustion in Myeloproliferative Neoplasms: a
-cell-type-resolved whole-blood transcriptomic analysis"**
+manuscript: **"Dissecting CD8+ T-cell exhaustion and metabolic dysfunction in myeloproliferative neoplasms via transcriptomic deconvolution"**
 (Mantas P., Shorter J., in preparation 2026).
 
 All analyses are reproducible from publicly available raw data using the
